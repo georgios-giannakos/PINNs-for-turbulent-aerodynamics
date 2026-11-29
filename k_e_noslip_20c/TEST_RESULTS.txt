@@ -1,0 +1,22 @@
+test_constant_and_zero (test_adaptive_sampling.RADTests.test_constant_and_zero) ... ok
+test_cpu_second_derivatives (test_adaptive_sampling.RADTests.test_cpu_second_derivatives) ... ok
+test_exact_budget_and_certainty (test_adaptive_sampling.RADTests.test_exact_budget_and_certainty) ... ok
+test_ht_unbiased (test_adaptive_sampling.RADTests.test_ht_unbiased) ... ok
+test_lambda_all_constraints (test_adaptive_sampling.RADTests.test_lambda_all_constraints) ... ok
+test_nan_fails (test_adaptive_sampling.RADTests.test_nan_fails) ... ok
+test_cache_refresh_and_seed_independence (test_graded_sampling.GradedSamplingTests.test_cache_refresh_and_seed_independence) ... ok
+test_config_batches_cadence_and_new_output_names (test_graded_sampling.GradedSamplingTests.test_config_batches_cadence_and_new_output_names) ... ok
+test_domain_coverage_and_no_inverted_cells (test_graded_sampling.GradedSamplingTests.test_domain_coverage_and_no_inverted_cells) ... ok
+test_float32_geometry_and_supported_parameters (test_graded_sampling.GradedSamplingTests.test_float32_geometry_and_supported_parameters) ... ok
+test_jacobian_quadrature_against_analytic_moments (test_graded_sampling.GradedSamplingTests.test_jacobian_quadrature_against_analytic_moments) ... ok
+test_monte_carlo_weights_integrate_physical_area (test_graded_sampling.GradedSamplingTests.test_monte_carlo_weights_integrate_physical_area) ... ok
+test_points_are_in_correct_fluid_region (test_graded_sampling.GradedSamplingTests.test_points_are_in_correct_fluid_region) ... ok
+test_thinning_and_interface_with_unchanged_budgets (test_graded_sampling.GradedSamplingTests.test_thinning_and_interface_with_unchanged_budgets) ... ok
+test_wall_normals_and_surface_quadrature (test_graded_sampling.GradedSamplingTests.test_wall_normals_and_surface_quadrature) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 2.467s
+
+OK
+
+CPU preview (synthetic YAML): 32 lambda arrays exactly one; 8 constraint VTP XML files parsed.
