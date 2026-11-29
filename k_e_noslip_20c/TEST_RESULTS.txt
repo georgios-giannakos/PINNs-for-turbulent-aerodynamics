@@ -20,3 +20,10 @@ Ran 15 tests in 2.467s
 OK
 
 CPU preview (synthetic YAML): 32 lambda arrays exactly one; 8 constraint VTP XML files parsed.
+
+Configuration integration (user-supplied conf.zip):
+- 15/15 CPU unit tests passed (2.203 s), including the actual YAML checks.
+- k-epsilon CPU preview: 8 constraints, 32 lambda arrays exactly one, 3 inference point sets.
+- NS CPU preview: 6 constraints, 13 lambda arrays exactly one, 3 inference point sets.
+- Original YAML values preserved except network_dir; 9 explicit RAD/inference settings added to custom.
+- PhysicsNeMo/Warp full runtime and CUDA training not tested.

@@ -98,7 +98,7 @@ If 14,000 means the absolute total number of all training constraint rows, use 3
 
 ### Adaptive sampling and config
 
-No original `conf/config.yaml` or `conf/config_ns.yaml` was attached. The following defaults are implemented through `cfg.custom.get`; use your original configurations. No optimizer, scheduler, output directory or unspecified configuration is invented.
+The user-supplied 20c `conf/config.yaml`, `conf/config_ns.yaml` and `conf/loss/custom-aggregator.yaml` are now included. RAD settings below are explicit in both YAMLs, matching the existing solver defaults. The original optimizer, scheduler, architecture, geometry, seed, batch sizes, training length and loss aggregator are preserved.
 
 | Config key | Before | New default / setting | Reason |
 |---|---|---|---|
@@ -116,7 +116,9 @@ No original `conf/config.yaml` or `conf/config_ns.yaml` was attached. The follow
 | `batch_size.*` | Actual YAML | Unchanged by default | No unrequested budget changes |
 | `cuda_graphs` | Must be false | Same | Dynamic cache compatibility |
 | `num_workers` / `fixed_dataset` | 0 / false | Same | No background prefetch or fixed dataset blocking refresh |
-| Learning rate, scheduler, max_steps, optimizer, loss aggregator | Actual YAML | Unchanged | No unrelated tuning |
+| Learning rate, scheduler, max_steps, optimizer, loss aggregator | 1e-4; 0.95 per 8000; 1,000,000; Adam; custom-aggregator (k–ε) / sum (NS) | Unchanged | No unrelated tuning |
+| `network_dir` (k–ε) | `network_checkpoint_ke_noslip_v2_20c` | `network_checkpoint_ke_noslip_20c_lambda1_rad` | Isolate new checkpoints from baseline |
+| `network_dir` (NS) | `network_checkpoint_ns_v2_20c` | `network_checkpoint_ns_20c_lambda1_rad` | Isolate new checkpoints from baseline |
 
 ### Functions and outputs
 
@@ -139,7 +141,7 @@ No original `conf/config.yaml` or `conf/config_ns.yaml` was attached. The follow
 
 ## 7. How to install and run
 
-Extract the package into a **copy** of your original model directory (keep `conf/`, existing environment, and other dependencies). Replace corresponding Python files in the copy; do not overwrite old checkpoints. The actual YAML files must remain available in `conf/`. Choose a new run directory and make sure the YAML `network_dir` does not point to the old checkpoints. Use your existing server environment, not the personal-computer base environment for training.
+Run from the `k_e_noslip_20c/` directory on the new branch. The matching `conf/` files are included; do not overwrite them with older YAMLs. Use your existing server environment for training. The default `network_dir` names isolate the RAD runs from the original checkpoints. For separate experiments override `network_dir` explicitly.
 
 ### A. Preview on the personal computer (no GPU/checkpoints)
 
@@ -152,7 +154,7 @@ Open `preview_lambda1/all_sampling.vtm` in ParaView. Color the near field by `la
 
 ### B. Train on the server — default budgets, RAD on
 
-Use Hydra overrides (the `++` prefix sets or adds keys):
+All RAD settings are now included in the YAML. The default launch is simply `python -u airfoil_ke_corrected.py` (or `python -u airfoil_ns.py` for NS). Optional Hydra overrides (the `++` prefix sets or adds keys):
 
 ```bash
 python -u airfoil_ke_corrected.py \
@@ -163,7 +165,7 @@ python -u airfoil_ke_corrected.py \
   hydra.run.dir=outputs/ke_lambda1_rad
 ```
 
-The original YAML must define the existing sampling keys. Ensure the output path is new and actual `network_dir` is separate. If the true total row cap is 14k, add `batch_size.interior_near_field=3100 batch_size.interior_far_field=2600 ++custom.rad_total_budget=14000` to this command (for the listed boundary budgets). If scoring causes memory pressure, use `++custom.rad_score_batch_size=128` or 256; if it is too slow, compare `++custom.rad_candidate_points=65000` or 130000, and log the tradeoff. Use single-process training. Prefer the original full-precision setting for initial tests; mixed precision derivative scalers were not validated with this callback.
+The included YAML defines the existing sampling keys. Ensure each new experiment uses its own `network_dir`. If the true total row cap is 14k, add `batch_size.interior_near_field=3100 batch_size.interior_far_field=2600 ++custom.rad_total_budget=14000` to this command (for the listed boundary budgets). If scoring causes memory pressure, use `++custom.rad_score_batch_size=128` or 256; if it is too slow, compare `++custom.rad_candidate_points=65000` or 130000, and log the tradeoff. Use single-process training. Prefer the original full-precision setting for initial tests; mixed precision derivative scalers were not validated with this callback.
 
 ### C. Control run
 
@@ -171,10 +173,11 @@ The original YAML must define the existing sampling keys. Ensure the output path
 python -u airfoil_ke_corrected.py \
   custom.resample_interval_steps=1000 training.rec_inference_freq=1000 \
   cuda_graphs=false ++custom.rad_enabled=false \
+  network_dir=network_checkpoint_ke_noslip_20c_lambda1_graded_control \
   hydra.run.dir=outputs/ke_lambda1_graded_control
 ```
 
-Use the same architecture, initial seeds, budgets and max steps as the RAD run. For NS use `airfoil_ns.py` and its `conf/config_ns.yaml`; the default RAD start is 10k. Explicit settings may be placed under `custom:` in the real YAML rather than given as overrides.
+Use the same architecture, initial seeds, budgets and max steps as the RAD run. For NS use `airfoil_ns.py` and its `conf/config_ns.yaml`; the default RAD start is 10k. The settings are already under `custom:` in the included YAML.
 
 ### D. Before launching a long run
 
@@ -183,11 +186,11 @@ python -m unittest -v test_adaptive_sampling test_graded_sampling
 python preflight_geometry.py --device cpu
 ```
 
-Then use a separate short server smoke run which reaches an actual RAD refresh, e.g. `training.max_steps=20 custom.resample_interval_steps=10 training.rec_inference_freq=10 ++custom.rad_start_step=10 ++custom.rad_candidate_points=26000` with the original model and a new output directory. This is a plumbing test, not a converged physical solution; if the residual is nonfinite, stop and investigate. Check both adaptive VTPs, history logs, area sums and `nvidia-smi` peak memory. The original constraint-saving schedule may record a different epoch from `rad_latest`, which is explicitly timestamped in `step.json`.
+Then use a separate short server smoke run which reaches an actual RAD refresh, e.g. `training.max_steps=20 custom.resample_interval_steps=10 training.rec_inference_freq=10 ++custom.rad_start_step=10 ++custom.rad_candidate_points=26000` with the original model and `network_dir=network_checkpoint_ke_20c_smoke` (use a separate directory for each smoke run). This is a plumbing test, not a converged physical solution; if the residual is nonfinite, stop and investigate. Check both adaptive VTPs, history logs, area sums and `nvidia-smi` peak memory. The original constraint-saving schedule may record a different epoch from `rad_latest`, which is explicitly timestamped in `step.json`.
 
 ## 8. Validation protocol and limitations
 
-Local tests passed: 15 tests (NumPy sampler regressions, point count and uniqueness, positive corrected weights, constant and zero residual cases, approximate HT integral recovery by Monte Carlo, nonfinite residual rejection, CPU PyTorch second-order AD, and AST verification that all constraint λ entries equal 1). The config-dependent portion of the old tests was skipped because actual YAML was not supplied. A separate local k–ε preview using a synthetic literal YAML with Re=6e6, α=0, nominal thickness 0.12, 7000/6000 interior samples exported eight constraints and three inference sets; all 32 lambda arrays were checked exactly equal to 1 and constraint VTP XML parsed successfully. Tests did not execute a real PhysicsNeMo or Warp training graph because neither library is installed in this test environment. No claim is made about training convergence, CUDA memory peak, throughput or the achieved y+.
+Local tests passed: 15 tests (NumPy sampler regressions, point count and uniqueness, positive corrected weights, constant and zero residual cases, approximate HT integral recovery by Monte Carlo, nonfinite residual rejection, CPU PyTorch second-order AD, and AST verification that all constraint λ entries equal 1). Initially the config-dependent portion was skipped. After the user supplied the actual YAML, all 15 tests passed again with the configuration checks active. Both NumPy CPU previews also ran successfully with the real adapted configurations: k–ε exported 8 constraints with 32 unit-lambda arrays; NS exported 6 constraints with 13 unit-lambda arrays. Each exported 3 inferencer point sets. A separate local k–ε preview using a synthetic literal YAML with Re=6e6, α=0, nominal thickness 0.12, 7000/6000 interior samples exported eight constraints and three inference sets; all 32 lambda arrays were checked exactly equal to 1 and constraint VTP XML parsed successfully. Tests did not execute a real PhysicsNeMo or Warp training graph because neither library is installed in this test environment. No claim is made about training convergence, CUDA memory peak, throughput or the achieved y+.
 
 For scientific validation, compare at least the original SDF-weighted baseline, a λ=1 graded-only run, and the λ=1 RAD-HT run. Only the latter two isolate the change to sampling. Compare 500/1000/2000 steps with matching seeds, training steps and wall-clock costs; use at least 3 seeds if resources allow. Keep a fixed independent nonadaptive validation set for PDE residuals (with physical quadrature), wall no-slip residuals, Cp(x/c), Cf(x/c), pressure/friction drag, Cl, wake profiles, velocity/pressure plots and k/ε positivity. Compare against the NASA TMR case or appropriate experimental data at the same Reynolds number and geometry. Do not judge success using only the adaptive training loss or selected-residual average. The sampling density can become non-monotone after residual adaptation; original grading remains the candidate proposal, not a guaranteed post-RAD density profile. The 229k candidate budget and 1k period are configurable engineering choices, not validated optima. Log candidate-update cost as well as training time.
 
