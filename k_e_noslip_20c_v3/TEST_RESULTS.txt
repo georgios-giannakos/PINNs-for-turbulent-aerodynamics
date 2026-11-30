@@ -1,0 +1,1 @@
+v3: five CPU regression tests provided in test_v3.py; no claim of execution on the installed PhysicsNeMo/Warp/CUDA environment. See README for required preflight and smoke run. Parent tests are documented separately.

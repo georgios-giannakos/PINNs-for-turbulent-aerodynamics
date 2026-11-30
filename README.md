@@ -242,3 +242,7 @@ The new [k_e_noslip_20c](k_e_noslip_20c/README.md) package preserves the supplie
 ## Experimental 20c v2 scaling control
 
 [k_e_noslip_20c_v2](k_e_noslip_20c_v2/README.md) is a separate successor to the 20c RAD-HT experiment. It retains standard high-Re RANS, the 20c geometry, unit pointwise lambda and physical quadrature, adds shifted-softplus turbulence output scaling, dimensionless turbulence boundary residuals, independent diagnostics and a side-effect-free writer. RAD is off by default; compare the graded control first, then enable RAD with the same initialization seed and a new checkpoint directory. No low-Re closure or GPU validation is claimed.
+
+## Experimental 20c v3 normalization and gradient diagnostics
+
+[k_e_noslip_20c_v3](k_e_noslip_20c_v3/README.md) retains the v2 high-Re model and geometry while normalizing near/far interior losses by exact region area, scaling turbulence PDE residuals with freestream reference values, and recording per-equation parameter-gradient norms on fixed independent points. RAD remains disabled by default. Previous model directories and the shared archive launcher remain unchanged. The new objective and framework integration require server validation.
