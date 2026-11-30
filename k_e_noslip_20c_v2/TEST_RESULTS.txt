@@ -1,0 +1,1 @@
+v2: seven new tests are supplied in test_v2.py. Parent test results are documented in ../k_e_noslip_20c/TEST_RESULTS.txt. Full PhysicsNeMo/Warp/CUDA training and RAD refresh require server verification; no v2 integration pass is claimed here.

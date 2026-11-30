@@ -238,3 +238,7 @@ Applicable NVIDIA Apache-2.0 notices are retained; new modules use Apache-2.0 SP
 ## Experimental 20c no-slip variant
 
 The new [k_e_noslip_20c](k_e_noslip_20c/README.md) package preserves the supplied graded geometry and introduces constant pointwise lambda weights (λ=1), optional fixed-budget RAD-HT with Horvitz–Thompson area correction, CPU sampling previews and checkpoint exports. The candidate pool is 229,000 by default, with 1,000-step refresh recommended and 30,000-step RAD warm-up for k–ε. These are experimental settings, not validated optima. Existing model directories are unchanged. The matching user-supplied 20c YAML files are now included under `conf/`, with explicit RAD settings and separate checkpoint paths. Local regression results are documented in the new folder; full PhysicsNeMo/Warp GPU integration and convergence validation remain pending.
+
+## Experimental 20c v2 scaling control
+
+[k_e_noslip_20c_v2](k_e_noslip_20c_v2/README.md) is a separate successor to the 20c RAD-HT experiment. It retains standard high-Re RANS, the 20c geometry, unit pointwise lambda and physical quadrature, adds shifted-softplus turbulence output scaling, dimensionless turbulence boundary residuals, independent diagnostics and a side-effect-free writer. RAD is off by default; compare the graded control first, then enable RAD with the same initialization seed and a new checkpoint directory. No low-Re closure or GPU validation is claimed.
