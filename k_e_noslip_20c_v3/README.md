@@ -133,11 +133,12 @@ python -u ../tools/archive_training.py --interval 10 -- airfoil_ke_corrected.py 
 
 Verify step 0/10/20 gradient records, finite gradient metrics and archive CSV. If needed reduce gradient_batch_size to 64, keeping all training batches unchanged. A smoke run does not establish convergence.
 
-**Main control: initially stop at 40k** (existing config max_steps remains 1e6 to preserve the baseline; explicit override limits this experiment). Archive still runs every 50k including step 0; 40k is not a scheduled 50k archive, so separately copy the checkpoint and latest outputs before resuming or changing anything.
+**Main control: cap the initial run at 50k and evaluate at 30k–40k** (existing config max_steps remains 1e6 to preserve the baseline; explicit override limits this experiment). The 50k cap aligns with the archive schedule. If diagnostics warrant stopping sooner, copy the latest checkpoint and outputs separately; the archive only runs at multiples of 50k.
 
 ```bash
 python -u ../tools/archive_training.py --interval 50000 -- airfoil_ke_corrected.py \
-    custom.rad_enabled=false training.max_steps=40000 \
+    custom.rad_enabled=false training.max_steps=50000 \
+    hydra.run.dir=outputs/ke_20c_v3_control \
     2>&1 | tee training_graded.log
 ```
 
@@ -169,4 +170,6 @@ Inspect 10k, 15k, 17k, 20k, 30k and 40k diagnostics: near/far k, ep, nu_t/nu, up
 - [v2 methodology and sources](../k_e_noslip_20c_v2/README.md) and [original RAD-HT implementation](../k_e_noslip_20c/README.md).
 - [NASA NACA0012 benchmark](https://turbmodels.larc.nasa.gov/naca0012_val.html).
 
-No full PhysicsNeMo/Warp/CUDA training, new convergence or gradient integration result is claimed until the server smoke runs.
+## 8. Local isolated CPU verification
+
+The three new core modules (normalization.py, region_loss.py, gradient_diagnostics.py) were copied into the test runtime and matched their Git blob hashes exactly. On CPU, reference validation, exact region measures, second-order spatial AD followed by parameter gradients, chunk/full-batch equivalence, shared parameter deduplication, combined-region gradient norms, existing .grad preservation, phase factors, nonfinite detection and the 15-row JSONL/CSV export passed on a synthetic torch model with a native-format NPZ reader stand-in. RegionMeanLoss loss/gradient scaling and unchanged area passed against a minimal stand-in for the documented PointwiseLossNorm interface. These tests are isolated, not the full project suite; the real PhysicsNeMo library was unavailable locally. No full PhysicsNeMo/Warp/CUDA training, new convergence, actual RAD refresh or installed-framework gradient integration result is claimed. Run the server preflight/smoke before production.

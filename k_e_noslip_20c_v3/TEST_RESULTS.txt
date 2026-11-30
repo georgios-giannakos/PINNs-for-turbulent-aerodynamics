@@ -1,1 +1,13 @@
-v3: five CPU regression tests provided in test_v3.py; no claim of execution on the installed PhysicsNeMo/Warp/CUDA environment. See README for required preflight and smoke run. Parent tests are documented separately.
+v3 isolated CPU checks: PASS
+
+Verified Git blob hashes of normalization.py, region_loss.py, gradient_diagnostics.py against exact local copies.
+- reference scales and invalid factors
+- deterministic area divisor and normalization off
+- PyTorch synthetic model: spatial second derivatives followed by parameter gradients
+- chunk/full-batch equivalence; analytic gradient; shared parameter deduplication
+- combined near/far gradient vector norm; phase factor; nonfinite detection
+- no mutation of existing parameter .grad
+- synthetic native-format NPZ -> gradient_history.jsonl and 15-row CSV
+- RegionMeanLoss: loss/gradient scaling and preserved physical area with minimal PointwiseLossNorm API stand-in
+
+Not executed: full project unit test suite, CPU previews using full v3 package, real PhysicsNeMo-Sym/Warp/CUDA integration, RAD refresh, GPU memory/throughput or convergence. Follow README preflight and smoke instructions.
