@@ -1,1 +1,16 @@
-v2: seven new tests are supplied in test_v2.py. Parent test results are documented in ../k_e_noslip_20c/TEST_RESULTS.txt. Full PhysicsNeMo/Warp/CUDA training and RAD refresh require server verification; no v2 integration pass is claimed here.
+v2 CPU verification — 22/22 unittest cases passed in 1.485 s.
+
+test_v2: 7/7
+test_adaptive_sampling: 6/6
+test_graded_sampling: 9/9
+
+Python compileall: PASS
+Git blob hash comparison: all ten changed/new core files and test_v2.py match the local test copies.
+Actual YAML configuration checks: PASS
+NumPy k-epsilon preview: 8 constraints, 9 inferencer point sets, 32 lambda arrays exactly one.
+NumPy NS preview: 6 constraints, 3 inferencer point sets, 13 lambda arrays exactly one.
+VTP/VTM XML parse and normalized turbulence targets / physical metadata: PASS
+Symbolic PDE check using a lightweight PDE placeholder: unchanged RANS and initialization equations; normalized BC residuals and freestream nu_t/nu=10: PASS
+Synthetic native-format NPZ -> complete seven-group JSONL diagnostic record: PASS
+
+Not executed: real PhysicsNeMo-Sym/Warp graph, CUDA training, real RAD refresh, archive hooks on the installed framework, GPU peak memory, or convergence. Run the server smoke test in README.md.

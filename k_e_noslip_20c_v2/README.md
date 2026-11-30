@@ -102,6 +102,14 @@ python -u ../tools/archive_training.py --interval 10 -- airfoil_ke_corrected.py 
 
 Check diagnostic outputs, archive steps and peak VRAM on the real server. The 14k guard covers PDE rows only; original initialization batches are still evaluated even when the aggregator weight has rounded to zero. Disabling them safely would require a separately verified trainer/constraint lifecycle change; not included. Archive stores field outputs, not optimizer/checkpoint/adaptive state; diagnostics JSONL remains in the run directory, while the pointwise diagnostic files are in the archived inferencers. No complete restart reproducibility is promised. Do not run full training before inspecting the smoke run.
 
+## Local verification
+
+- All 22 unit tests passed using the real adapted YAML files (1.485 s in the CPU test environment).
+- The ten modified/new core files and test_v2.py used in the local test directory were verified against the Git blob hashes in this branch.
+- Python compileall passed. NumPy CPU previews passed: k–epsilon 8 constraints, 9 inferencer point sets, 32 unit-lambda arrays; NS 6 constraints, 3 inferencer point sets, 13 unit-lambda arrays. VTP/VTM XML parsed; the normalized k/ep BC targets were zero and physical metadata matched the inlet values.
+- A separate symbolic test with a lightweight PDE placeholder confirmed unchanged RANS/initialization expressions, normalized freestream/zero residuals and freestream nu_t/nu=10. A synthetic native-format NPZ test exercised the complete seven-group JSONL diagnostic record.
+- These are local tests, not actual PhysicsNeMo/Warp/CUDA training. The server smoke test remains mandatory before production.
+
 ## Validation and sources
 
 Compare the same corrected model with/without RAD, not against a different physics model as a clean sampling comparison. Inspect upstream k/ep and nu_t/nu, boundary errors, fixed-region residuals, Cp/Cf, pressure/friction drag, Cl, and wake. Nonfinite diagnostics or persistent collapse are reasons to stop and investigate. Homogeneous decay is not automatically numerical collapse. No new convergence or GPU results are claimed.
