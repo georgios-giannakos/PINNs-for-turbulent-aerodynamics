@@ -6,6 +6,8 @@ Based on [ke_20c_v3_vw](../ke_20c_v3_vw/README.md), commit `3a26f7afa2954b6a98c3
 
 The term learning-rate annealing here means adaptive scalar loss weighting from parameter gradients, not changing the Adam learning-rate scheduler. The parent loss is a sum of the boundary and PDE terms, blended with initialization losses using the existing tanh schedule.
 
+## 2. Mathematical formulation
+
 For each eligible aggregated loss L_j, calculate
 
 $$
@@ -17,6 +19,25 @@ $$
 $$
 w_j^{(n+1)}=(1-\alpha)w_j^{(n)}+\alpha\widehat w_j.
 $$
+
+### Illustrative example of gradient balancing
+
+<p align="center">
+  <img src="figures/learning_annealing_example.svg" alt="Six example losses showing their original gradients, target annealing coefficients and balanced target gradients" width="760">
+</p>
+
+*Figure — Hypothetical gradient magnitudes, reproduced from the graphical explanation; not actual training results. The weighted bars represent the ideal target, not the result of a single EMA update.*
+
+| Loss term | Mean absolute gradient $g_j$ | Target weight $\widehat w_j$ | Weighted gradient at target $\widehat w_j g_j$ |
+|---|---:|---:|---:|
+| Reference | 1 | 1 | 1.0 |
+| Continuity | 0.4 | 2.5 | 1.0 |
+| Momentum x | 0.2 | 5 | 1.0 |
+| Momentum y | 0.1 | 10 | 1.0 |
+| k equation | 0.05 | 20 | 1.0 |
+| ε equation | 5 | 0.2 | 1.0 |
+
+For clarity, the example uses rounded ratios with $g_{\mathrm{ref}}=1$ and negligible $\epsilon$. With $\alpha=0.1$ and initial weights equal to 1, the first update of the k-equation weight is $0.9\times1+0.1\times20=2.9$, not 20. Its weighted gradient would be approximately 0.145 if the original gradient remained unchanged. The EMA aims for balance progressively; changing gradients, clipping and numerical safeguards mean exact equality is not guaranteed. The six illustrated terms are a subset of the eleven actual eligible losses.
 
 This follows the **mean/mean** gradient-statistics convention of PhysicsNeMo Sym LRAnnealing, not the original Wang et al. maximum/mean formulation verbatim. It is an explicitly bounded custom variant that preserves the initialization schedule. Gradient statistics are computed from the actual unweighted-by-LA training loss graph (after the existing static weights, if configured), including the current Voronoi quadrature and region-normalized interior losses. Connected tensors' elements count in the denominator; unused parameters are excluded, as in the NVIDIA implementation. These are not the independent diagnostic gradient L2 norms, which continue unchanged.
 
@@ -39,7 +60,7 @@ The update uses torch.autograd.grad with retain_graph=True on the existing train
 
 The adaptive coefficients are **global loss multipliers** in the aggregator. Every spatial lambda array remains 1; the effective weights are not all 1. Physical Voronoi area arrays are untouched. This makes the VW-only vs VW+LA comparison meaningful.
 
-## 2. Configuration and diagnostics
+## 3. Configuration and diagnostics
 
 ```yaml
 # conf/loss/custom-aggregator.yaml
@@ -63,7 +84,7 @@ Every update prints a [LA step ...] line with reference, update status and actua
 
 Statistics in the LA snapshot refer to the training loss immediately before the optimizer update on last_update_step, while independent diagnostic outputs are evaluated at inference time. The archive CSV is a snapshot of the latest actual LA state, not a reconstruction from VTP. Null targets indicate skipped/unavailable values.
 
-## 3. Changes relative to VW
+## 4. Changes relative to VW
 
 | Category | File / setting | Parent | VW+LA |
 |---|---|---|---|
@@ -89,7 +110,7 @@ Statistics in the LA snapshot refer to the training loss immediately before the 
 | Tests | test_learning_annealing.py | absent | gradient statistics, update, checkpoint, disabled parity and CSV |
 | Archive | tools/archive_training.py | 50k | unchanged |
 
-## 4. Run instructions
+## 5. Run instructions
 
 ```bash
 conda activate pinnsgk
@@ -128,13 +149,13 @@ python -u ../tools/archive_training.py --interval 50000 -- airfoil_ke_corrected.
 
 To run an exact no-LA control with this code, add loss.annealing_enabled=false and use distinct network_dir and hydra.run.dir. Preserve initialization seed and other settings. Evaluate at 10k, 15k, 17k, 20k, 30k and 50k, especially physical turbulence, upstream profiles and aerodynamic metrics; adaptive weighted total loss is not directly comparable between runs. NS comparator does not use LA. No low-Re closure is introduced.
 
-## 5. Voronoi weighting retained
+## 6. Voronoi weighting retained
 
 ![Schematic illustration of local Voronoi weighting](figures/voronoi_weighting.svg)
 
 The actual active point set determines the clipped cell area, not the distance to the wall. The parent VW methodology, quadrature and tests are described in [its README](../ke_20c_v3_vw/README.md#1-how-it-works). The figure is illustrative, not a computed tessellation.
 
-## 6. Sources and limitations
+## 7. Sources and limitations
 
 - [PhysicsNeMo Sym LRAnnealing source (25.08)](https://docs.nvidia.com/physicsnemo/25.08/_modules/physicsnemo/sym/loss/aggregator.html#LRAnnealing): first-key null semantics and mean gradient ratio.
 - [Wang, Teng and Perdikaris (2021), SIAM J. Sci. Comput.](https://doi.org/10.1137/20M1318043): gradient pathologies and learning-rate annealing.
