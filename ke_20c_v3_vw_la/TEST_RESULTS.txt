@@ -1,1 +1,10 @@
-New LA unit tests supplied; installed PhysicsNeMo/Warp/CUDA training and complete project suite not executed. See README for required smoke test. Parent VW verification remains documented in the parent folder.
+PASS: isolated CPU assertions with PyTorch 2.10.0+cpu and a minimal stand-in for the documented PhysicsNeMo Aggregator base.
+
+Exact Git blob hashes checked against the tested files:
+learning_annealing.py 5f0d4ca033bbcfa126d51325d7ffccdc82f2f82e
+custom_aggregator.py 76acf2dc792488e05dbba2237463981dd834d15c
+annealing_io.py 0233dd8f107ba91a51c310f354d640a798ad905c
+
+Checks: connected gradient means, existing .grad preservation, target clipping and invalid-gradient handling, null reference including reordered inputs, warm-up/update cadence, duplicate-step protection, EMA, state_dict round trip, no-LA parity, no trainable aggregator parameters, JSONL/11-row CSV, ordinary backward after LA including second-order spatial AD.
+
+Not executed: complete project unittest suite, installed PhysicsNeMo/Warp/CUDA training, actual Hydra/solver/archiver integration, GPU memory/throughput or convergence. Run the server smoke test in README.md.

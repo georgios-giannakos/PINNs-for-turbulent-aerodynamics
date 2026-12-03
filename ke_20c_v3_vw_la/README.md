@@ -142,3 +142,7 @@ The actual active point set determines the clipped cell area, not the distance t
 - [Parent VW methodology and sources](../ke_20c_v3_vw/README.md).
 
 The new unit tests are supplied in test_learning_annealing.py. No actual installed PhysicsNeMo/Warp/CUDA training, memory or convergence result is claimed. The high-Re no-slip physical limitation and initialization computational cost remain. LA is a new numerical experiment, not evidence that turbulence collapse is solved.
+
+### Isolated CPU verification
+
+The exact Git blob contents of learning_annealing.py, custom_aggregator.py and annealing_io.py were matched against the local test copies. With PyTorch 2.10.0+cpu and a minimal stand-in for the documented PhysicsNeMo Aggregator base, synthetic assertions passed for connected gradient means, preserving existing .grad, clipping and invalid gradient handling, null first-eligible reference (including reordered keys), warm-up/update cadence, EMA, duplicate-step prevention, ordinary backward after LA and after second-order spatial AD, state_dict round trip, disabled parity with the original tanh sum, absence of trainable aggregator parameters, and JSONL/11-row CSV exports. These are isolated CPU checks, not execution of the full project suite or the installed PhysicsNeMo framework. The five new unittest cases are provided for server testing.
