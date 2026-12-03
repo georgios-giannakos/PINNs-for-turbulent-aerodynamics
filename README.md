@@ -246,3 +246,7 @@ The new [k_e_noslip_20c](k_e_noslip_20c/README.md) package preserves the supplie
 ## Experimental 20c v3 normalization and gradient diagnostics
 
 [k_e_noslip_20c_v3](k_e_noslip_20c_v3/README.md) retains the v2 high-Re model and geometry while normalizing near/far interior losses by exact region area, scaling turbulence PDE residuals with freestream reference values, and recording per-equation parameter-gradient norms on fixed independent points. RAD remains disabled by default. Previous model directories and the shared archive launcher remain unchanged. The new objective and framework integration require server validation.
+
+## Experimental v3 Voronoi-weighted variant
+
+[ke_20c_v3_vw](ke_20c_v3_vw/README.md) replaces the four interior Jacobian quadrature arrays with clipped Euclidean Voronoi areas computed from actual active collocation coordinates at each geometric cache refresh. Region means, unit pointwise lambda, PDE scaling, training settings, and independent diagnostic quadrature are retained. RAD-HT is not combined with active-set Voronoi weights; use the Jacobian mode for the parent RAD algorithm. No previous model or shared tool is modified.
