@@ -1,0 +1,3 @@
+# Additional CPU quadrature dependencies; keep your installed PyTorch/PhysicsNeMo.
+scipy>=1.10
+shapely>=2.0

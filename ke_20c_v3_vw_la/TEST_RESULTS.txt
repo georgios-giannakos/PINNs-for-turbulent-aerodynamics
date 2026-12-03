@@ -1,0 +1,1 @@
+New LA unit tests supplied; installed PhysicsNeMo/Warp/CUDA training and complete project suite not executed. See README for required smoke test. Parent VW verification remains documented in the parent folder.

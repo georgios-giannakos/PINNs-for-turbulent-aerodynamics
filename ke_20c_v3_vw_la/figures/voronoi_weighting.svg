@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="428" viewBox="0 0 340 214" role="img" aria-labelledby="title desc">
+<title id="title">Schematic of local volumetric weighting</title>
+<desc id="desc">Illustrative cells around collocation points, smaller in dense regions and larger in sparse regions. Not an exact computed Voronoi tessellation.</desc>
+<rect width="340" height="214" rx="4" fill="#ffffff"/>
+<polygon points="8,8 35,8 35,35 8,35" fill="#0d9488" fill-opacity="0.120" stroke="#0d9488" stroke-width="1"/>
+<circle cx="21" cy="21" r="2.8" fill="#172b2a"/>
+<polygon points="35,8 70,8 68,40 35,35" fill="#0d9488" fill-opacity="0.138" stroke="#0d9488" stroke-width="1"/>
+<circle cx="49" cy="22" r="2.8" fill="#172b2a"/>
+<polygon points="70,8 110,8 102,53 68,40" fill="#0d9488" fill-opacity="0.156" stroke="#0d9488" stroke-width="1"/>
+<circle cx="86" cy="25" r="2.8" fill="#172b2a"/>
+<polygon points="110,8 185,8 168,68 102,53" fill="#0d9488" fill-opacity="0.174" stroke="#0d9488" stroke-width="1"/>
+<circle cx="139" cy="29" r="2.8" fill="#172b2a"/>
+<polygon points="185,8 332,8 332,94 235,88 168,68" fill="#0d9488" fill-opacity="0.192" stroke="#0d9488" stroke-width="1"/>
+<circle cx="253" cy="43" r="2.8" fill="#172b2a"/>
+<polygon points="8,35 35,35 38,66 8,70" fill="#0d9488" fill-opacity="0.210" stroke="#0d9488" stroke-width="1"/>
+<circle cx="19" cy="51" r="2.8" fill="#172b2a"/>
+<polygon points="35,35 68,40 66,76 38,66" fill="#0d9488" fill-opacity="0.228" stroke="#0d9488" stroke-width="1"/>
+<circle cx="50" cy="55" r="2.8" fill="#172b2a"/>
+<polygon points="68,40 102,53 105,88 66,76" fill="#0d9488" fill-opacity="0.246" stroke="#0d9488" stroke-width="1"/>
+<circle cx="83" cy="63" r="2.8" fill="#172b2a"/>
+<polygon points="102,53 168,68 163,112 105,88" fill="#0d9488" fill-opacity="0.264" stroke="#0d9488" stroke-width="1"/>
+<circle cx="130" cy="81" r="2.8" fill="#172b2a"/>
+<polygon points="8,70 38,66 45,113 8,113" fill="#0d9488" fill-opacity="0.282" stroke="#0d9488" stroke-width="1"/>
+<circle cx="24" cy="88" r="2.8" fill="#172b2a"/>
+<polygon points="38,66 66,76 105,88 101,133 45,113" fill="#0d9488" fill-opacity="0.300" stroke="#0d9488" stroke-width="1"/>
+<circle cx="70" cy="100" r="2.8" fill="#172b2a"/>
+<polygon points="168,68 235,88 230,182 163,112" fill="#0d9488" fill-opacity="0.318" stroke="#0d9488" stroke-width="1"/>
+<circle cx="196" cy="117" r="2.8" fill="#172b2a"/>
+<polygon points="235,88 332,94 332,182 230,182" fill="#0d9488" fill-opacity="0.336" stroke="#0d9488" stroke-width="1"/>
+<circle cx="282" cy="138" r="2.8" fill="#172b2a"/>
+<polygon points="8,113 45,113 101,133 88,182 8,182" fill="#0d9488" fill-opacity="0.354" stroke="#0d9488" stroke-width="1"/>
+<circle cx="43" cy="151" r="2.8" fill="#172b2a"/>
+<polygon points="105,88 163,112 230,182 88,182 101,133" fill="#0d9488" fill-opacity="0.372" stroke="#0d9488" stroke-width="1"/>
+<circle cx="142" cy="149" r="2.8" fill="#172b2a"/>
+<text x="8" y="199" font-family="Arial, sans-serif" font-size="9" fill="#172b2a">Dense points — small weight</text>
+<text x="332" y="199" text-anchor="end" font-family="Arial, sans-serif" font-size="9" fill="#172b2a">Sparse points — large weight</text>
+</svg>

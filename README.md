@@ -250,3 +250,7 @@ The new [k_e_noslip_20c](k_e_noslip_20c/README.md) package preserves the supplie
 ## Experimental v3 Voronoi-weighted variant
 
 [ke_20c_v3_vw](ke_20c_v3_vw/README.md) replaces the four interior Jacobian quadrature arrays with clipped Euclidean Voronoi areas computed from actual active collocation coordinates at each geometric cache refresh. Region means, unit pointwise lambda, PDE scaling, training settings, and independent diagnostic quadrature are retained. RAD-HT is not combined with active-set Voronoi weights; use the Jacobian mode for the parent RAD algorithm. No previous model or shared tool is modified.
+
+## Experimental VW + learning-rate annealing
+
+[ke_20c_v3_vw_la](ke_20c_v3_vw_la/README.md) retains the parent Voronoi-weighted model and adds bounded, mean-gradient loss annealing with `ref_key: null`, preserving the initialization schedule and pointwise unit lambda. It records adaptive weights and the resolved reference, with a matched no-LA control available. Previous models and shared tools are unchanged.

@@ -1,0 +1,9 @@
+_target_: custom_aggregator.CustomSum
+annealing_enabled: true
+start_step: 10000
+update_freq: 100
+alpha: 0.1
+ref_key: null
+eps: 1.0e-8
+min_weight: 1.0e-3
+max_weight: 1.0e3
