@@ -2,7 +2,33 @@
 
 Separate experimental variant of [k_e_noslip_20c_v3](../k_e_noslip_20c_v3/README.md), pinned parent commit `c3936f508809058b55206780eba772b6dcd5f531`. This version changes only the interior spatial quadrature scheme, not the physical PDE, the residual reference scales, the network, region normalization or the pointwise lambda. The parent v3 already has individual Jacobian weights; VW replaces those weights with a local, distance-based estimate for the actual active collocation sites. In this 2-D model, volume means area per unit span.
 
-## 1. Method
+## 1. How it works
+
+<p align="center">
+  <img src="figures/voronoi_weighting.svg" alt="Schematic of small representative cells around densely sampled collocation points and larger cells around sparsely sampled points" width="680">
+</p>
+
+*Figure 1 — Schematic illustration of the Voronoi weighting principle, reproduced from the original explanation. The cells are illustrative, not a numerically computed tessellation.*
+
+Each collocation point receives its own representative cell, defined by its distance to the other points. The area of the cell inside the fluid region is used as the quadrature weight. Dense points generally receive smaller weights, while isolated points receive larger weights.
+
+$
+V_i=\{x:\|x-x_i\|\leq\|x-x_j\|,\ \forall j\}
+$
+
+$
+a_i=\operatorname{Area}(V_i\cap\Omega_g)
+$
+
+The resulting region-normalized loss for equation $j$ is
+
+$
+\boxed{L_{g,j}=\frac{1}{|\Omega_g|}\sum_{i=1}^{N_g}a_i\widehat R_{i,j}^{\,2}}
+$
+
+**The pointwise loss multiplier remains $\lambda_{i,j}=1$ everywhere.** The previous v3 already used individual Jacobian quadrature weights. In this variant those weights are **replaced**, not multiplied, by the clipped Voronoi areas calculated from the actual active collocation coordinates.
+
+### Implementation details
 
 For every active point x_i in a region g, define its Euclidean nearest-site cell
 
