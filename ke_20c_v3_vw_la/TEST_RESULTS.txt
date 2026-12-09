@@ -8,3 +8,5 @@ annealing_io.py 0233dd8f107ba91a51c310f354d640a798ad905c
 Checks: connected gradient means, existing .grad preservation, target clipping and invalid-gradient handling, null reference including reordered inputs, warm-up/update cadence, duplicate-step protection, EMA, state_dict round trip, no-LA parity, no trainable aggregator parameters, JSONL/11-row CSV, ordinary backward after LA including second-order spatial AD.
 
 Not executed: complete project unittest suite, installed PhysicsNeMo/Warp/CUDA training, actual Hydra/solver/archiver integration, GPU memory/throughput or convergence. Run the server smoke test in README.md.
+
+2026-12-09 — user-reported server verification: corrected launch with target-only loss YAML, explicit +loss options and a short hydra.run.dir works. This resolves the reported LossConf ConfigKeyError and Errno 36 launch failures. No independent server logs or complete 200k LA run verified; prior isolated CPU results remain unchanged.

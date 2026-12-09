@@ -62,18 +62,29 @@ The adaptive coefficients are **global loss multipliers** in the aggregator. Eve
 
 ## 3. Configuration and diagnostics
 
+### Hydra / structured LossConf compatibility
+
+The installed PhysicsNeMo version uses a structured `LossConf`. Custom constructor arguments placed directly in the loss YAML caused `ConfigKeyError: Key 'annealing_enabled' not in 'LossConf'`. Keep the loss configuration minimal:
+
 ```yaml
 # conf/loss/custom-aggregator.yaml
 _target_: custom_aggregator.CustomSum
-annealing_enabled: true
-start_step: 10000
-update_freq: 100
-alpha: 0.1
-ref_key: null
-eps: 1.0e-8
-min_weight: 1.0e-3
-max_weight: 1.0e3
 ```
+
+The following are the unchanged constructor defaults of `CustomSum`, not additional keys to insert into the structured YAML:
+
+| Constructor argument | Default |
+|---|---:|
+| annealing_enabled | true |
+| start_step | 10000 |
+| update_freq | 100 |
+| alpha | 0.1 |
+| ref_key | null |
+| eps | 1e-8 |
+| min_weight | 1e-3 |
+| max_weight | 1e3 |
+
+Add custom loss options at launch using Hydra's `+loss.<key>=<value>` syntax. In particular, always pass `+loss.annealing_enabled=true` to enable both the annealing and the solver's LA diagnostics, and `+loss.ref_key=null` for the automatic reference. For a disabled control, pass `+loss.annealing_enabled=false` instead. Set `hydra.run.dir` explicitly: the default override-derived directory name can exceed the filesystem's filename limit (Errno 36). The commands below incorporate both fixes and follow the launch pattern confirmed working on the user's server on 2026-12-09.
 
 All buffers (EMA weights, last update step, reference index, last statistics) are registered with PyTorch and included in the aggregator state_dict. The documented PhysicsNeMo Sym trainer stores it in the optimizer checkpoint. Check actual restoration on the server; do not resume a parent VW optimizer checkpoint into this variant. The field archive is not a complete restart checkpoint. The ordinary scheduler remains 1e-4 initial LR with 0.95 decay per 8000 steps.
 
@@ -133,21 +144,28 @@ python -m unittest -v test_learning_annealing test_voronoi_weighting test_v3 tes
 python -u ../tools/archive_training.py --interval 10 -- airfoil_ke_corrected.py \
     training.max_steps=20 training.rec_constraint_freq=10 training.rec_inference_freq=10 \
     custom.resample_interval_steps=10 custom.gradient_diagnostics_interval=10 \
-    loss.start_step=0 loss.update_freq=10 \
-    network_dir=network_checkpoint_ke_20c_v3_vw_la_smoke \
-    hydra.run.dir=outputs/ke_20c_v3_vw_la_smoke 2>&1 | tee smoke.log
+    +loss.annealing_enabled=true \
+    +loss.ref_key=null \
+    +loss.start_step=0 \
+    +loss.update_freq=10 \
+    network_dir=network_checkpoint_la_smoke \
+    hydra.run.dir=outputs/la_smoke \
+    2>&1 | tee smoke.log
 ```
 
-Inspect the resolved reference, LA weights at 0/10/20, finite losses, gradient norms, archive CSV, checkpoint restore and peak VRAM. The default training run has LA enabled and ref_key=null.
+Inspect the resolved reference, LA weights at 0/10/20, finite losses, gradient norms, archive CSV, checkpoint restore and peak VRAM. The main training command explicitly enables LA and sets ref_key=null. The initial evaluation cap is 200,000 steps for comparison with the completed VW run.
 
 ```bash
 python -u ../tools/archive_training.py --interval 50000 -- airfoil_ke_corrected.py \
-    custom.rad_enabled=false training.max_steps=50000 \
+    +loss.annealing_enabled=true \
+    +loss.ref_key=null \
+    custom.rad_enabled=false \
+    training.max_steps=200000 \
     hydra.run.dir=outputs/ke_20c_v3_vw_la \
     2>&1 | tee training_vw_la.log
 ```
 
-To run an exact no-LA control with this code, add loss.annealing_enabled=false and use distinct network_dir and hydra.run.dir. Preserve initialization seed and other settings. Evaluate at 10k, 15k, 17k, 20k, 30k and 50k, especially physical turbulence, upstream profiles and aerodynamic metrics; adaptive weighted total loss is not directly comparable between runs. NS comparator does not use LA. No low-Re closure is introduced.
+To run an exact no-LA control with this code, replace +loss.annealing_enabled=true with +loss.annealing_enabled=false and use distinct network_dir and hydra.run.dir. Preserve initialization seed and other settings. Evaluate at 10k, 15k, 17k, 20k, 30k and 50k, especially physical turbulence, upstream profiles and aerodynamic metrics; adaptive weighted total loss is not directly comparable between runs. NS comparator does not use LA. No low-Re closure is introduced.
 
 ## 6. Voronoi weighting retained
 
@@ -162,8 +180,18 @@ The actual active point set determines the clipped cell area, not the distance t
 - [PhysicsNeMo Sym trainer (25.11)](https://docs.nvidia.com/physicsnemo/25.11/_modules/physicsnemo/sym/trainer.html): aggregator checkpoint state.
 - [Parent VW methodology and sources](../ke_20c_v3_vw/README.md).
 
-The new unit tests are supplied in test_learning_annealing.py. No actual installed PhysicsNeMo/Warp/CUDA training, memory or convergence result is claimed. The high-Re no-slip physical limitation and initialization computational cost remain. LA is a new numerical experiment, not evidence that turbulence collapse is solved.
+The new unit tests are supplied in test_learning_annealing.py. On 2026-12-09 the user confirmed the corrected Hydra launch works on their server. No independent server log inspection, completed 200k LA training, memory benchmark or convergence result is claimed. The high-Re no-slip physical limitation and initialization computational cost remain. LA is a new numerical experiment, not evidence that turbulence collapse is solved.
 
 ### Isolated CPU verification
 
 The exact Git blob contents of learning_annealing.py, custom_aggregator.py and annealing_io.py were matched against the local test copies. With PyTorch 2.10.0+cpu and a minimal stand-in for the documented PhysicsNeMo Aggregator base, synthetic assertions passed for connected gradient means, preserving existing .grad, clipping and invalid gradient handling, null first-eligible reference (including reordered keys), warm-up/update cadence, EMA, duplicate-step prevention, ordinary backward after LA and after second-order spatial AD, state_dict round trip, disabled parity with the original tanh sum, absence of trainable aggregator parameters, and JSONL/11-row CSV exports. These are isolated CPU checks, not execution of the full project suite or the installed PhysicsNeMo framework. The five new unittest cases are provided for server testing.
+
+### Hydra launch fix (2026-12-09)
+
+| Issue | Correction |
+|---|---|
+| Structured LossConf rejects extra YAML keys | Keep only `_target_` in `conf/loss/custom-aggregator.yaml`; add custom options with `+loss.*` |
+| Errno 36: override-derived folder name too long | Explicit short `hydra.run.dir` for smoke and production |
+| Matched VW/LA evaluation | Main README command uses 200,000 steps and the existing 50,000-step archive interval |
+
+The user reported the corrected launch working on their server. No Python implementation or numerical setting was changed. Do not restart a currently running training solely to apply this documentation/configuration fix.
