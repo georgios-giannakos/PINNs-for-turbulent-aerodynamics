@@ -250,3 +250,7 @@ The new [k_e_noslip_20c](k_e_noslip_20c/README.md) package preserves the supplie
 ## Experimental v3 Voronoi-weighted variant
 
 [ke_20c_v3_vw](ke_20c_v3_vw/README.md) replaces the four interior Jacobian quadrature arrays with clipped Euclidean Voronoi areas computed from actual active collocation coordinates at each geometric cache refresh. Region means, unit pointwise lambda, PDE scaling, training settings, and independent diagnostic quadrature are retained. RAD-HT is not combined with active-set Voronoi weights; use the Jacobian mode for the parent RAD algorithm. No previous model or shared tool is modified.
+
+## Experimental VW full-field variant
+
+[ke_20c_v3_vw_ff](ke_20c_v3_vw_ff/README.md) retains the parent sampling strata, seeds and counts but combines them into one clipped Voronoi tessellation and total-area-normalized objective for each of the PDE and initialization sets. No LA or RAD. The supplied VW 200k vs VW+LA 100k comparison motivates the choice of VW as the provisional parent. Previous directories and shared tools are unchanged.

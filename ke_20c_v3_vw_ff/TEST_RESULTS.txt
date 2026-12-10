@@ -1,0 +1,5 @@
+PASS: isolated FullFieldGeometry/FullFieldCache CPU unittest (1 case, 8 cache/epoch combinations). Exact new core Git blobs: full_field.py c44558ce3e652ec938fca0fb49b70144f9b041b5; test_full_field.py a81050869821ccc6f04e9cd33c92930225530866. Local check used reconstructed parent dependencies.
+
+14 full-size cases: 2 interior sets x 7 epochs (0,1,16,50,80,100,200), 13000 sites each. All case assertions passed: positive finite weights, total area 1639.9192269–1639.9192325, unchanged component coordinates/parameters, global cell weights spanning the old interface. The local process reached its execution time limit after reporting all 14 cases; this is not a full project suite pass.
+
+Not executed: full FF CPU preview pipeline and full inherited suite, real PhysicsNeMo/Warp/CUDA training, archive hooks on the installed framework, GPU peak memory or convergence. Follow the README smoke instructions.
