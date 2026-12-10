@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="780" viewBox="0 0 360 390" role="img" aria-labelledby="title desc">
+<title id="title">Regional versus full-field Voronoi quadrature</title>
+<desc id="desc">The original VW uses two separate clipped tessellations and separate regional area normalization. VW FF combines the same 13000 sites in one global tessellation with one fluid area divisor. Schematic, not a numerically computed tessellation.</desc>
+<rect x="1" y="1" width="358" height="388" rx="8" fill="#fff" stroke="#d1d5db"/>
+<g font-family="Arial, Helvetica, sans-serif" fill="#172b2a">
+<text x="20" y="20" font-size="12" font-weight="bold">Before — VW</text>
+<g transform="translate(10 20)">
+<rect x="10" y="10" width="320" height="120" fill="#94a3b8" fill-opacity=".08" stroke="#64748b"/>
+<path d="M10 10 L15 64 L10 130" fill="none" stroke="#94a3b8" stroke-width=".8"/>
+<path d="M53 10 L54 64 L53 130" fill="none" stroke="#94a3b8" stroke-width=".8"/>
+<path d="M96 10 L93 64 L96 130" fill="none" stroke="#94a3b8" stroke-width=".8"/>
+<path d="M139 10 L132 64 L139 130" fill="none" stroke="#94a3b8" stroke-width=".8"/>
+<path d="M182 10 L171 64 L182 130" fill="none" stroke="#94a3b8" stroke-width=".8"/>
+<path d="M225 10 L210 64 L225 130" fill="none" stroke="#94a3b8" stroke-width=".8"/>
+<path d="M268 10 L249 64 L268 130" fill="none" stroke="#94a3b8" stroke-width=".8"/>
+<path d="M311 10 L288 64 L311 130" fill="none" stroke="#94a3b8" stroke-width=".8"/>
+<path d="M10 40 L95 44 L250 35 L330 46 M10 99 L95 104 L250 98 L330 90" fill="none" stroke="#94a3b8"/>
+<rect x="117" y="45" width="106" height="50" fill="#c6e8df" stroke="#dc6363" stroke-width="2" stroke-dasharray="4 2"/>
+<path d="M117 45 V95" stroke="#0d9488" stroke-width=".6"/>
+<path d="M128.7 45 V95" stroke="#0d9488" stroke-width=".6"/>
+<path d="M140.4 45 V95" stroke="#0d9488" stroke-width=".6"/>
+<path d="M152.1 45 V95" stroke="#0d9488" stroke-width=".6"/>
+<path d="M163.8 45 V95" stroke="#0d9488" stroke-width=".6"/>
+<path d="M175.5 45 V95" stroke="#0d9488" stroke-width=".6"/>
+<path d="M187.2 45 V95" stroke="#0d9488" stroke-width=".6"/>
+<path d="M198.89999999999998 45 V95" stroke="#0d9488" stroke-width=".6"/>
+<path d="M210.6 45 V95" stroke="#0d9488" stroke-width=".6"/>
+<path d="M117 56 H223" stroke="#0d9488" stroke-width=".6"/>
+<path d="M117 67 H223" stroke="#0d9488" stroke-width=".6"/>
+<path d="M117 78 H223" stroke="#0d9488" stroke-width=".6"/>
+<path d="M117 89 H223" stroke="#0d9488" stroke-width=".6"/>
+<path d="M139 70 Q153 60 170 65 Q190 68 208 70 Q184 75 165 75 Q150 75 139 70Z" fill="#475569"/>
+<rect x="91" y="18" width="158" height="13" rx="2" fill="#ffffff" fill-opacity=".9"/>
+<text x="170" y="28" text-anchor="middle" fill="#b84343" font-size="10">Artificial quadrature boundary</text>
+<text x="170" y="142" text-anchor="middle" font-size="10">Separate near/far tessellations</text>
+</g>
+<rect x="20" y="168" width="154" height="28" rx="4" fill="#eaf4f1"/><rect x="186" y="168" width="154" height="28" rx="4" fill="#f1f5f9"/>
+<text x="97" y="180" text-anchor="middle" font-size="10" font-weight="bold">7,000 near points</text>
+<text x="97" y="191" text-anchor="middle" font-size="10">1/A<tspan baseline-shift="sub" font-size="8">n</tspan></text>
+<text x="263" y="180" text-anchor="middle" font-size="10" font-weight="bold">6,000 far points</text>
+<text x="263" y="191" text-anchor="middle" font-size="10">1/A<tspan baseline-shift="sub" font-size="8">f</tspan></text>
+<line x1="20" x2="340" y1="204" y2="204" stroke="#d1d5db"/>
+<text x="20" y="220" font-size="12" font-weight="bold">After — VW_FF</text>
+<g transform="translate(10 221)">
+<rect x="10" y="10" width="320" height="120" fill="#0d9488" fill-opacity=".07" stroke="#64748b"/>
+<polyline points="10,40 70,37 115,52 140,49 170,35 222,47 270,31 330,46" stroke="#0d9488" stroke-width=".8" fill="none"/>
+<polyline points="10,99 68,102 115,85 140,94 170,101 222,91 270,105 330,90" stroke="#0d9488" stroke-width=".8" fill="none"/>
+<polyline points="70,10 70,37 68,102 70,130" stroke="#0d9488" stroke-width=".8" fill="none"/>
+<polyline points="115,10 115,52 119,65 115,85 115,130" stroke="#0d9488" stroke-width=".8" fill="none"/>
+<polyline points="170,10 170,35 165,58" stroke="#0d9488" stroke-width=".8" fill="none"/>
+<polyline points="170,79 170,101 170,130" stroke="#0d9488" stroke-width=".8" fill="none"/>
+<polyline points="222,10 222,47 225,68 222,91 222,130" stroke="#0d9488" stroke-width=".8" fill="none"/>
+<polyline points="270,10 270,31 270,105 270,130" stroke="#0d9488" stroke-width=".8" fill="none"/>
+<polyline points="115,52 137,60 159,58 180,59 198,58 222,47" stroke="#0d9488" stroke-width=".8" fill="none"/>
+<polyline points="115,85 137,78 159,82 180,81 198,79 222,91" stroke="#0d9488" stroke-width=".8" fill="none"/>
+<polyline points="137,60 134,69 137,78" stroke="#0d9488" stroke-width=".8" fill="none"/>
+<polyline points="159,58 159,65" stroke="#0d9488" stroke-width=".8" fill="none"/>
+<polyline points="159,76 159,82" stroke="#0d9488" stroke-width=".8" fill="none"/>
+<polyline points="180,59 180,66" stroke="#0d9488" stroke-width=".8" fill="none"/>
+<polyline points="180,74 180,81" stroke="#0d9488" stroke-width=".8" fill="none"/>
+<polyline points="198,58 200,68 198,79" stroke="#0d9488" stroke-width=".8" fill="none"/>
+<polyline points="119,65 134,69 139,70" stroke="#0d9488" stroke-width=".8" fill="none"/>
+<polyline points="208,70 225,68" stroke="#0d9488" stroke-width=".8" fill="none"/>
+<path d="M139 70 Q153 60 170 65 Q190 68 208 70 Q184 75 165 75 Q150 75 139 70Z" fill="#475569"/>
+<text x="170" y="142" text-anchor="middle" font-size="10">One global tessellation</text>
+</g>
+<rect x="20" y="368" width="320" height="16" rx="4" fill="#eaf4f1"/>
+<text x="180" y="379" text-anchor="middle" font-size="10" font-weight="bold">13,000 points — one field · 1/A<tspan baseline-shift="sub" font-size="8">fluid</tspan></text>
+</g>
+</svg>

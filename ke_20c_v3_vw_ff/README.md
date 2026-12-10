@@ -42,11 +42,13 @@ V_i=\{x:\|x-x_i\|\leq\|x-x_j\|,\ \forall j\},\qquad
 a_i=|V_i\cap\Omega|.
 $$
 
+## 3. Difference in mathematical formulation
+
 **Parent VW objective:**
 
 $$
-L_j^{\rm VW}=\frac{1}{A_n}\sum_{i\in n}a_iR_{i,j}^2+
-\frac{1}{A_f}\sum_{i\in f}a_iR_{i,j}^2.
+L_j^{\rm VW}=\frac{1}{A_n}\sum_{i\in n}a_i\widehat R_{i,j}^2+
+\frac{1}{A_f}\sum_{i\in f}a_i\widehat R_{i,j}^2.
 $$
 
 **Full-field VW objective:**
@@ -57,6 +59,16 @@ $$
 $$
 
 The previous per-region normalization imposed a ~1078-fold difference in objective density across the artificial interface. The full-domain normalization is one common scalar, so the actual Voronoi cell areas alone determine the spatial weight distribution. It does **not** make a near/far equal-contribution guarantee. The large far-field area can once again dominate the integral. The full-field VW objective is an experimental change, not a guarantee of correct stagnation or convergence.
+
+<p align="center">
+  <img src="figures/vw_vs_full_field.svg" alt="Before and after comparison of separate regional Voronoi tessellations versus one full-field tessellation, using the same 13000 collocation points" width="720">
+</p>
+
+*Figure — VW versus VW_FF. Before: the 7,000 near and 6,000 far sites are tessellated independently and weighted with their own regional area divisors. After: the same 13,000 sites form a single tessellation, clipped only at the physical domain boundaries, with one common fluid-area divisor.*
+
+The old VW therefore applies local volumetric weighting within each region, but also imposes a separate regional multiplier. In VW_FF, the common divisor $A_{\mathrm{fluid}}=1639.919228$ does not alter relative spatial weights: for any two collocation points their weight ratio is simply $a_i/a_j$. All pointwise lambda values remain one. The normalized PDE residuals $\widehat R_{i,j}$ retain their original reference scales. The objective of this experiment is to test whether removing the artificial spatial loss split improves the approaching flow and moves the predicted stagnation region toward the physical leading edge; this is a hypothesis, not a verified outcome.
+
+The original local-weighting illustration is retained below for reference.
 
 ![Schematic of local Voronoi weighting](figures/voronoi_weighting.svg)
 
@@ -70,7 +82,7 @@ The original 20,000 near and 20,000 far inference coordinates are concatenated i
 
 The CPU preview exports global Voronoi `area`, `jacobian_area` and `objective_area` for both unified interior sets. Native training output exposes `area` and unit lambda. The original near/far boundaries do not produce separate PDE loss terms.
 
-## 3. Change log
+## 4. Change log
 
 | Category | File / setting / function | Parent | FF |
 |---|---|---|---|
@@ -94,7 +106,7 @@ The CPU preview exports global Voronoi `area`, `jacobian_area` and `objective_ar
 
 The NS comparator retains its previous quadrature and constraints; only its output directory name is isolated. The original PDE, Voronoi, dynamic cache, region loss and custom aggregator implementations are unchanged.
 
-## 4. Run instructions
+## 5. Run instructions
 
 ```bash
 conda activate pinnsgk
@@ -130,11 +142,11 @@ python -u ../tools/archive_training.py --interval 50000 -- airfoil_ke_corrected.
 
 Inspect upstream velocity, pressure maximum, Cp, Cf, drag/lift, k, epsilon, viscosity ratio and independent gradients at 10k–30k and each 50k snapshot. At zero AoA on a symmetric airfoil the physical leading-edge stagnation should be at the nose; no-slip makes all wall velocity zero, so identify it by pressure and the approaching flow, not simply minimum wall speed. The standard high-Re k-epsilon wall limitation is unchanged.
 
-## 5. Verification
+## 6. Verification
 
 An isolated CPU regression of the new FullFieldGeometry and FullFieldCache passed, including exact coordinate/seed equivalence with the original component caches, positive weights, total area, cache reuse, epoch changes and cross-interface cell assignment. In addition, both initialization and PDE sets were checked at epochs 0, 1, 16, 50, 80, 100, and 200 with the NumPy preview geometry and the original graded sampler: 14 full-sized cases, 13,000 points each. All reported checks passed; the total weights summed to 1639.9192269–1639.9192325 (float32 conversion tolerance), with the original coordinate arrays bitwise identical. The area represented by the near-stratum sites varied with the actual sites (e.g. 1.717989 at epoch 0 for PDE), rather than being forced to the former near-region area 1.519228. The two new core files' Git blob hashes match the locally tested copies. The local check used a reconstructed copy of the parent quadrature/cache dependencies, not an installed PhysicsNeMo/Warp environment. No full v3 FF test suite, complete CPU preview pipeline, actual solver callback, GPU memory or convergence has been verified. See TEST_RESULTS.txt and run the server smoke test.
 
-## 6. Sources
+## 7. Sources
 
 - [Parent VW methodology and references](../ke_20c_v3_vw/README.md)
 - [SciPy spatial.Voronoi](https://docs.scipy.org/doc/scipy/reference/generated/scipy.spatial.Voronoi.html)
