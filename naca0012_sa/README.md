@@ -1,62 +1,106 @@
-# NACA 0012 | Compressible RANS with standard Spalart–Allmaras
+# NACA 0012 · incompressible RANS–SA with TSONN
 
-This standalone PyTorch experiment targets the [TMR Numerical Analysis case](https://tmbwg.github.io/turbmodels/naca0012numerics_val.html) at 10°, Mach 0.15, chord Reynolds number 6,000,000 and static temperature 540 °R. It uses Family II, level **3** (1793 × 513) by default. It leaves the incompressible examples in this repository unchanged.
+Independent reconstruction of the **mesh-transformed** cases in Cao et al.,
+*Physics of Fluids* 37, 015151 (2025), [doi:10.1063/5.0245918](https://doi.org/10.1063/5.0245918).
+This directory contains a fresh PyTorch solver. It needs no CFD labels or external mesh.
+Use a fresh output directory for each experiment. Earlier compressible checkpoints are incompatible.
 
-The code solves for a steady field by minimizing discrete PDE residuals. The benchmark specifies flow conditions, geometry and reference calculations. The neural representation and second-order finite differences here are separate numerical choices. CFL3D and FUN3D use different discretizations. A successful smoke test establishes execution and boundary enforcement. Aerodynamic convergence remains unverified.
+## Equation (3) needs an explicit choice
+
+- `--sa-form printed` (default) expands the minus sign before the braces in
+  the supplied PDF. The RHS contains production **minus** destruction **minus**
+  diffusion. This is the literal transcription and can behave as anti-diffusion.
+- `--sa-form standard` uses production **minus** destruction **plus** diffusion,
+  following [standard SA](https://tmbwg.github.io/turbmodels/spalart.html).
+  This is the physically conventional comparison. The article does not establish
+  which sign the authors used in their executable. Keep the two experiments separate.
 
 ## Run
 
-From this directory use Python 3.10+ and a PyTorch installation suited to your device. Install a CUDA build of PyTorch first for GPU training. The download is 2,981,888,037 bytes. Keep the ZIP intact.
+From this directory, with Python 3.10+ and a suitable PyTorch build for your GPU:
 
 ```bash
 python -m pip install -r requirements.txt
-export NASA_GRID="$PWD/naca0012numerics-grids.zip"
-python grid.py "$NASA_GRID" --download
-NASA_LEVEL=7 python -m unittest -v
-python train.py "$NASA_GRID" --level 3 --steps 1 --seed 7 --output runs/smoke
-python compare.py runs/smoke
+python -m unittest -v
+python -u train.py --outer 1 --inner 2 --points 256 --out runs/smoke
 ```
 
-If the [official archive](https://www.nasa.gov/wp-content/uploads/2026/02/naca0012numerics-grids.zip) is already present, omit `--download`. You can also supply a single compressed PLOT3D file with its original name and matching level. Set `NASA_LEVEL=3` for the larger test suite. For an independent training run choose the seed and total optimizer iterations explicitly.
+Choose one training command at a time. CUDA is selected when available. All calculations use float64.
 
 ```bash
-python train.py "$NASA_GRID" --level 3 --device cuda --seed "$SEED" \
-    --steps "$STEPS" --output runs/familyII_3
+# Sec. III A, fixed angle of attack
+python -u train.py --sa-form printed --re 100000 --alpha 5 --out runs/Re100k
+python -u train.py --sa-form printed --re 1000000 --alpha 5 --out runs/Re1M
+
+# Sec. III B, one parametric model for angles from -5 to +5 degrees
+python -u train.py --parametric --re 100000 --out runs/param
+
+# Controlled sign comparison with the first case
+python -u train.py --sa-form standard --re 100000 --alpha 5 --out runs/Re100k_standard
 ```
 
-Resume by adding `--resume` and increasing the total step count. Keep the grid, seed, device, PyTorch version and chunk size fixed. Checkpoints include the L-BFGS state. An interrupted log extending past the last checkpoint is archived before replay. The default `--save-every 10` also saves at the initial and final steps.
+Use the same arguments with `--resume --outer 2000` to continue to outer step 2000.
+Each checkpoint ends a full subproblem. The step determines the next random sample.
+Default saves are every 20 outer steps and at the final step. Decrease `--chunk`
+to reduce peak memory. A single L-BFGS closure accumulates the gradient over
+all 20,000 interior samples before updating parameters.
 
-## Grid and method
+## What is implemented
 
-- [NASA Family II](https://tmbwg.github.io/turbmodels/naca0012numerics_grids.html) levels 1–7 run from 7169 × 2049 to 113 × 33. The loader checks SHA-256 of each **decompressed** PLOT3D stream against the February 2026 NASA archive. The names in `familyII.sha256` identify the compressed members. It reads the supplied coordinates as float64 with i varying fastest. It rejects the original validation grid and other families. There is no interpolation, manufactured geometry, random sampling or truncation of the farfield.
-- The [level 3 map](https://tmbwg.github.io/turbmodels/NACA0012numerics_grids/n0012familyII.3.nmf) locates the wall at i = 385…1409, j = 1 (one-based). The 1-to-1 wake cut connects opposing traces. Of the 919,809 stored node entries, 1791 × 511 + 383 = **915,584** distinct interior nodes enter each MSE. Each SA distance is the minimum Euclidean distance to the piecewise-linear wall, including segment endpoints.
-- The MLP maps normalized grid indices ξ in [−1,1] and η in [0,1] through six 128-unit tanh layers. All trainable layers use PyTorch Linear initialization and float64. A smooth extension of the seam jump correction matches both traces, with a final shared assignment at the cut. For raw channels r, du, dv, t, z, density and preliminary temperature are exp(r/P∞), exp(t/P∞). The factor m = η + (1−η) b uses b = 0 on wall columns and a linear increase from TE to exit on wake columns. Velocity is m times the freestream vector plus the learned perturbation inside the same factor. The SA variable is m × 3 exp(z). These are trial functions. The differential operators use physical grid coordinates.
-- Centered differences in the interior, one-sided wall stencils and inverse grid metrics give physical derivatives. Viscous fluxes are differentiated after construction from nodal gradients. The code differentiates Cartesian flux components in strong form. The discrete method does not guarantee exact finite-volume conservation or eliminate odd–even modes. PyTorch differentiates the complete discrete residual with respect to the network weights.
-- Strong-Wolfe L-BFGS uses initial step 1, history 100, one iteration per outer call, evaluation budget 26 and no scheduler. `--chunk 8192` partitions only network evaluation with activation recomputation. Every closure evaluates the full mesh and uses the sum of five equally weighted interior MSEs. Reducing the chunk does not reduce the storage needed for full-grid fields and their gradients. Levels 1 and 2 can require substantial device memory.
+- Eqs. (1)–(4) in physical coordinates, pressure paired with negative divergence,
+  conservative momentum, molecular-viscosity units for the SA variable and eddy
+  viscosity, full ft2 and regularized rotation magnitude. Only fw is frozen within
+  each subproblem. The unweighted SA residual is reported separately.
+- Six 128-unit tanh hidden layers, inputs (xi, eta) or (xi, eta, alpha/5°).
+  A fresh uniform angle per point is drawn once per outer step for the parametric
+  case. Overlapping wake points share their angle.
+- Eqs. (5)–(7), Algorithm 1. Reset L-BFGS, resample without replacement and
+  freeze the previous state and fw once per outer iteration. PDE vector
+  `100 * diag(1,1,1,0.1) * RHS - (q - q_old)/0.3` in (p,u,v,nu_hat) order.
+  BC residual weight is 1 times sqrt(Ng/Nh), counting scalar entries.
+  Supervised residuals point toward their target and replace q_old with that target.
+  The loss is the sum of squared entries divided by Ng + Nh.
+- Wall u=v=nu_hat=0, inflow (cos alpha, sin alpha, 3), outlet p=0.
+  Two copies of the wake are matched in all four states.
+- Eqs. (8)–(12) on a 400 × 100 C-grid. Second-order finite differences
+  supply inverse metrics and their computational derivatives. A detached
+  coordinate correction restores those derivatives during the second AD pass.
+  Eq. (13) belongs to the physical-space comparison and is excluded here.
 
-## Equations and hard constraints
+## Reconstruction choices and limits
 
-Lengths, velocities, density, temperature and SA working viscosity use c, U∞, ρ∞, T∞ and ν∞ respectively. Pressure uses ρ∞U∞². The [compressible equations](https://tmbwg.github.io/turbmodels/implementrans.html) include continuity, both momenta and total energy with perfect gas γ = 1.4, P∞ = 1/(γM²), Sutherland viscosity (S = 198.6 °R), viscous work, Pr = 0.72 and Pr_t = 0.9. As usual for SA the unresolved k terms are omitted.
+The paper supplies figures and grid dimensions, without exact mesh nodes or
+the authors' training code. This reconstruction uses a closed NACA 0012 section,
+240 wall nodes, 80 nodes on each wake branch, radius 15c and outlet x=20c.
+Near-normal extrusion blends into the far-field contour. First off-wall distances
+are about 4.7e-6 c. Verify y+ after convergence. The geometry alone cannot guarantee y+ < 1.
+The artificial boundary is treated as a jump relaxing toward zero, with its own
+previous jump. No gradient matching is assumed.
 
-The fifth equation is [standard SA](https://tmbwg.github.io/turbmodels/spalart.html) in nonconservative form, including ft2 and excluding the trip term. With a = ν̃/ν∞ and μ scaled by μ∞, χ = ρa/μ and μ_t = ρa fv1. Note 1(a) applies when forming r. The implementation directly selects the capped value 10 whenever the positive-limit quotient saturates, including nonpositive modified strain. The production term retains the specified modified strain. Source terms are evaluated only on fluid nodes. No wall functions, artificial source damping, frozen terms or CFD labels enter training.
+Other choices include xi in [-1,1], eta in [0,1], PyTorch linear initialization
+with SA output bias -5 and softplus positivity, seed 7, strong Wolfe search,
+1,000 outer steps and up to 20 inner iterations. N and K are configurable
+budgets, not reported convergence thresholds. For the r ratio in Eq. (4), zero
+denominator selects r=10 and large negative r is limited at -1e4 in the asymptotic
+range of fw. These details may differ from the authors' solver.
 
-1. The wall has u = v = a = 0. Wall pressure is free. The first off-wall temperature is solved algebraically from DηT = (rη·rξ / |rξ|²) DξT, ensuring zero physical normal heat flux on a skew grid. The normal stencil is quadratic in local grid-line arc length. Two one-sided TE tangents share a single TE state. The adjacent nodes still participate in the PDE residual.
-2. On the outer arc and both downstream edges, the outgoing Riemann invariant comes from the adjacent interior point and the incoming invariant from the external state. The sign of the reconstructed normal velocity selects the upwind entropy, tangential velocity and a (3 on inflow, adjacent value on outflow). Corners use the combined normal and diagonal interior point. Invalid subsonic states raise an error.
-3. The compressible point vortex is centered at quarter chord with clockwise circulation magnitude scaled as CL/2 for positive lift. The predicted pressure and viscous forces supply CL on each forward pass, preserving the gradient path. The external temperature and density preserve total enthalpy and entropy.
-4. Mirrored neighbors give centered cross-wake differences. The wake is an internal connection. There are no boundary or interface terms in the objective.
+## Inspect before drawing conclusions
 
-## Outputs and interpretation
+```bash
+python evaluate.py runs/Re100k
+python evaluate.py runs/param --alpha -2.5
+```
 
-`history.csv` records the loss, five residual **RMS** values and CL, CD, CDp, CDv, Cm. `surface.csv` gives x, y, Cp and the x component of tangential skin friction from lower TE to upper TE. Forces use wall pressure and total viscous traction. The quarter-chord moment is positive nose-up. `fields.npz` contains xy, the final step and the (j,i,5) array rho_u_v_T_a. The run directory also holds config.json and latest.pt.
+Each run records config.json, latest.pt, history.csv and surface CSVs at the
+latest save. Parametric saves cover all eleven integer angles. The CSVs include
+Cp = 2p, signed Cf from Eq. (14) with tangent toward the trailing edge on each
+side, wall values and first-cell y+. The evaluator writes a full NPZ field
+(index order xi, eta) and JSON diagnostics including pressure and friction drag,
+lift, maximum wall speed and Cp range. Forces use contour quadrature and assume
+the wall BC has converged.
 
-[The NASA SA results with point vortex](https://tmbwg.github.io/turbmodels/naca0012numerics_val_sa_withpv.html) provide [CFL3D coefficients](https://tmbwg.github.io/turbmodels/NACA0012numerics_val/cfl3d_results_sa_withN.dat). Only `compare.py` uses these data, matching the level by cell count. For level 3 the reference is CL = 1.089737006 and CD = 0.012221260434. NASA provides no level 7 value in this table. Published surface traces on that page are for level 1. TAU noPV extracts use different boundary physics.
-
-Check all residuals, force histories, surface profiles and grid sensitivity before interpreting predictions. In a CPU smoke run with seed 7 on level 3, the energy term dominated the initial objective. One L-BFGS update gave CL ≈ 0.00735, far from the reference. This experiment supplies no converged weights.
-
-## Literature
-
-- Spalart and Allmaras (1994), *A One-Equation Turbulence Model for Aerodynamic Flows*, Recherche Aérospatiale 1, 5–21, with the standard-model clarifications on TMR.
-- [Spalart and Rumsey (2007)](https://doi.org/10.2514/1.29373) on effective inflow conditions.
-- [Thomas and Salas (1986)](https://doi.org/10.2514/3.9394) on farfield boundary conditions for lifting flows.
-- [TMR numerical analysis study (2016)](https://doi.org/10.2514/1.J054555) on grid convergence and sensitivity to trailing-edge spacing.
-- [Cao et al. (2025)](https://doi.org/10.1063/5.0245918) motivated the architecture, C-grid coordinates and L-BFGS. Their incompressible TSONN, pseudo-time stepping, frozen terms and soft boundary penalties are excluded here. The strong-Wolfe settings are implementation choices.
+Check individual PDE and boundary RMS values alongside the pseudo-time loss.
+The sampled residuals use the current subproblem's frozen fw. Small loss or
+small y+ with a flat Cp and vanishing friction does not establish convergence.
+Compare with Figs. 6, 11, 13 and 14 before using the results. The authors'
+FVM fields and relative errors have not been reproduced.

@@ -1,123 +1,120 @@
-"""Run with NASA_GRID=/path/to/naca0012numerics-grids.zip python -m unittest -v."""
-
-import os
 import unittest
-
-import numpy as np
 import torch
-
-from grid import load
-from mesh import Mesh
-from physics import CP, GAMMA, M, U, V, closure, residuals, sources, vortex
-from train import evaluate, network
-
-
-class Physics(unittest.TestCase):
-    def test_sa_constants_and_zero_strain_limit(self):
-        one = torch.ones(1, dtype=torch.float64)
-        mu, mut, chi, fv1 = closure(one, one, 3 * one)
-        self.assertEqual(mu.item(), 1.0)
-        self.assertAlmostEqual(mut.item(), 0.210438, places=6)
-        a = (3 * one).requires_grad_()
-        src = sources(a, chi, fv1, 0 * one, one)
-        self.assertTrue(torch.isfinite(torch.autograd.grad(src.sum(), a)[0]).all())
-        self.assertLess(src.item(), 0.0)
-
-    def test_vortex(self):
-        xy = torch.tensor([[500.0, 0.0], [0.25, 500.0]], dtype=torch.float64)
-        cl = torch.tensor(1.0, dtype=torch.float64, requires_grad=True)
-        rho, u, v, T, _ = vortex(xy, cl).unbind(-1)
-        self.assertLess(v[0], V)
-        self.assertGreater(u[1], U)
-        torch.testing.assert_close(CP * T + 0.5 * (u * u + v * v), torch.full_like(T, CP + 0.5))
-        torch.testing.assert_close(rho ** (GAMMA - 1), T)
-        self.assertGreater(torch.autograd.grad(u[1], cl)[0], 0.0)
+import numpy as np
+from mesh import grid
+from physics import gradient, rhs, frozen_fw
+from solver import Model, Subproblem
+from types import SimpleNamespace
 
 
-class FamilyII(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
+class Checks(unittest.TestCase):
+    def test_grid(self):
+        z, m, h, d, xy, w = grid()
+        self.assertEqual(z.shape, (400, 100, 2))
+        np.testing.assert_allclose(xy[:w, 0], xy[-w:, 0][::-1], atol=1e-12)
+        self.assertTrue(np.isfinite(h).all())
+        self.assertGreater(d[:, 1:].min(), 0)
+        self.assertLess(d[w:-w, 1].max(), 5e-6)
+
+    def test_metric_derivative(self):
+        # x=exp(xi), y=eta. Omitting Eq.12 would return 4 instead of 2.
+        z = torch.tensor([[0.3, 0.7]], dtype=torch.double, requires_grad=True)
+        x = z[:, 0].exp()
+        m = torch.eye(2, dtype=z.dtype)[None]
+        m[:, 0, 0] = 1 / x.detach()
+        h = z.new_zeros(1, 2, 2, 2)
+        h[:, 0, 0, 0] = -m[:, 0, 0]
+        D = gradient(z, m, h)
+        torch.testing.assert_close(D(D(x * x)[0])[0], x.new_tensor([2.0]))
+
+    def test_uniform(self):
+        z = torch.randn(8, 2, dtype=torch.double, requires_grad=True)
+        D = gradient(
+            z, torch.eye(2, dtype=z.dtype).expand(8, 2, 2), z.new_zeros(8, 2, 2, 2)
+        )
+        zero = z[:, 0] ** 3 * 0
+        q = torch.stack([zero, zero + 1, zero, zero], 1)
+        fw = frozen_fw(q, D, zero + 1, 1e5)
+        self.assertFalse(fw.requires_grad)
+        torch.testing.assert_close(
+            rhs(q, D, zero + 1, 1e5, fw, "printed"), torch.zeros_like(q)
+        )
+
+    def test_diffusion_and_conservative_momentum(self):
+        z = torch.tensor([[0.0, 0.0]], dtype=torch.double, requires_grad=True)
+        x, y = z.unbind(1)
+        D = gradient(z, torch.eye(2, dtype=z.dtype)[None], z.new_zeros(1, 2, 2, 2))
+        # n=0 at origin with Laplacian 4. nt and its gradient vanish.
+        # u=1+x^2, v=2y, p=3x+y. div(u*U)=2 at origin.
+        q = torch.stack([3 * x + y + x**3, 1 + x**2, 2 * y + y**3, x**2 + y**2], 1)
+        for form, expected in [("printed", -0.06), ("standard", 0.06)]:
+            f = rhs(q, D, x + 1, 100, x.detach(), form)
+            torch.testing.assert_close(f, q.new_tensor([[-2.0, -4.98, -1.0, expected]]))
+
+    def test_swirl_and_sa_terms(self):
+        z = torch.tensor([[0.0, 0.0]], dtype=torch.double, requires_grad=True)
+        x, y = z.unbind(1)
+        D = gradient(z, torch.eye(2, dtype=z.dtype)[None], z.new_zeros(1, 2, 2, 2))
+        q = torch.stack([x**3, y + x**3, -x + y**3, 3 + x + y**3], 1)
+        fw = frozen_fw(q, D, 1 + x, 100.0)
+        self.assertFalse(fw.requires_grad)
+        fv1 = 27 / (27 + 7.1**3)
+        s = (4 + 1e-8) ** 0.5 + 3 * (1 - 3 / (1 + 3 * fv1)) / (100 * 0.41**2)
+        r = 3 / (s * 0.41**2 * 100)
+        g = 0.7 * r + 0.3 * r**6
+        expected = g * (65 / (g**6 + 64)) ** (1 / 6)
+        self.assertAlmostEqual(fw.item(), expected)
+        ft = 1.2 * np.exp(-4.5)
+        dest = ((0.1355 / 0.41**2 + 1.622 * 1.5) * expected - 0.1355 * ft / 0.41**2) * 9
+        target = 0.1355 * (1 - ft) * s * 3 - (dest + 1.622 * 1.5) / 100
+        self.assertAlmostEqual(
+            rhs(q, D, 1 + x, 100.0, fw, "printed")[0, 3].item(), target
+        )
+
+    def test_frozen_chunked_subproblem(self):
         torch.manual_seed(7)
-        level = int(os.environ.get("NASA_LEVEL", "7"))
-        xy, _ = load(os.environ["NASA_GRID"], level)
-        cls.m = Mesh(xy, "cpu")
-        cls.model = network("cpu")
+        model = Model(True).double()
+        *fields, w = grid()
+        data = tuple(map(torch.as_tensor, fields)) + (w,)
+
+        def compute(chunk):
+            torch.manual_seed(42)
+            args = SimpleNamespace(
+                parametric=True, sa_form="printed", re=1e5, points=31, chunk=chunk
+            )
+            sub = Subproblem(model, data, args)
+            torch.testing.assert_close(sub.bc[-w:, 2], sub.bc[-2 * w : -w, 2])
+            model.zero_grad()
+            loss, rms = sub.objective(True)
+            grad = torch.cat([p.grad.flatten() for p in model.parameters()])
+            self.assertTrue(torch.isfinite(grad).all())
+            self.assertGreater(grad.norm().item(), 0.0)
+            return loss, rms, grad, sub
+
+        loss, rms, grad, sub = compute(31)
+        a, b, c, _ = compute(7)
+        for x, y in [(a, loss), (b, rms), (c, grad)]:
+            torch.testing.assert_close(x, y, rtol=1e-9, atol=1e-7)
+        old, fw = sub.chunks[0][-2:]
+        snapshots = old.clone(), fw.clone()
         with torch.no_grad():
-            cls.q, cls.coeff, _, _ = cls.m.project(cls.model(cls.m.nodes))
+            model.net[-1].bias[3].add_(0.1)
+        self.assertNotEqual(loss.item(), sub.objective()[0].item())
+        torch.testing.assert_close((old, fw), snapshots)
+        self.assertFalse(old.requires_grad or fw.requires_grad)
 
-    def test_count_gradients_and_distance(self):
-        m = self.m
-        nj, ni = m.xy.shape[:2]
-        self.assertEqual(m.d.numel(), (nj - 2) * (ni - 2) + m.k - 1)
-        self.assertTrue((m.d > 0).all())
-        x, y = m.xy.unbind(-1)
-        fx, fy = m.grad(2 * x - 3 * y)
-        self.assertLess((fx - 2).abs().max(), 1e-6)
-        self.assertLess((fy + 3).abs().max(), 1e-6)
-        w = m.w.numpy()
-        e = np.diff(w, axis=0)
-        for j, i in [(1, 2 * m.k), (nj // 2, ni // 2), (0, 1)]:
-            p = m.xy[j, i].numpy()
-            t = ((p - w[:-1]) * e).sum(1) / (e * e).sum(1)
-            dist = np.linalg.norm(p - w[:-1] - np.clip(t, 0, 1)[:, None] * e, axis=1).min()
-            ix = (j - 1) * (ni - 2) + i - 1 if j else (nj - 2) * (ni - 2)
-            self.assertAlmostEqual(m.d[ix].item(), dist, places=11)
+    def test_force_signs(self):
+        from evaluate import loads
 
-    def test_wall_and_wake(self):
-        m, q = self.m, self.q
-        self.assertEqual(q[0, m.wall][:, [1, 2, 4]].abs().max(), 0.0)
-        torch.testing.assert_close(q[0, : m.k + 1], q[0].flip(0)[: m.k + 1], atol=0, rtol=0)
-        tx, ty = m.grad(q[..., 3])
-        normal = (torch.stack((tx, ty), -1)[0, m.wall] * m.norm).sum(-1)
-        self.assertLess(normal.abs().max(), 2e-8)
-
-    def test_characteristics(self):
-        m, q = self.m, self.q
-        b, i = q[m.bj, m.bi], q[m.ij, m.ii]
-        e = vortex(m.far, self.coeff["CL"])
-
-        def un(z):
-            return (z[:, 1:3] * m.fn).sum(-1)
-
-        for sign, origin in ((1, i), (-1, e)):
-
-            def invariant(z, sign=sign):
-                return un(z) + sign * 2 * z[:, 3].sqrt() / (M * (GAMMA - 1))
-
-            torch.testing.assert_close(invariant(b), invariant(origin), rtol=1e-13, atol=1e-13)
-        pick = torch.where((un(b) < 0)[:, None], e, i)
-        for z in (
-            lambda a: a[:, 4],
-            lambda a: a[:, 3] * a[:, 0] ** (1 - GAMMA),
-            lambda a: a[:, 1:3] - un(a)[:, None] * m.fn,
-        ):
-            torch.testing.assert_close(z(b), z(pick), rtol=1e-13, atol=1e-13)
-
-    def test_linear_pressure_gradient(self):
-        from physics import P
-
-        m = self.m
-        x, y = m.xy.unbind(-1)
-        rho = 1 + (0.01 * x - 0.02 * y) / P
-        one = torch.ones_like(rho)
-        q = torch.stack([rho, 0 * one, 0 * one, one, 3 * one], -1)
-        R = residuals(m, q)
-        target = R.new_tensor([0.0, 0.01, -0.02, 0.0]).expand_as(R[:, :4])
-        torch.testing.assert_close(R[:, :4], target, atol=1e-7, rtol=0.0)
-
-    def test_uniform_flow_and_pde_only_loss(self):
-        m = self.m
-        q = torch.tensor([1.0, U, V, 1.0, 3.0], dtype=torch.float64).expand_as(self.q)
-        R = residuals(m, q)
-        self.assertEqual(R.shape, (m.d.numel(), 5))
-        self.assertLess(R[:, :4].abs().max(), 1e-7)
-        self.assertTrue((R[:, 4] > 0).all())  # standard SA does have freestream sources
-        mse, _, q, _, _ = evaluate(self.model, m, 1024)
-        torch.testing.assert_close(mse, residuals(m, q).square().mean(0))
-        mse.sum().backward()
-        self.assertTrue(all(torch.isfinite(p.grad).all() for p in self.model.parameters()))
-        self.assertGreater(self.model[-1].weight.grad.norm(), 0.0)
-
-
-if __name__ == "__main__":
-    unittest.main()
+        # Flat plate: constant Cf, lower pressure coefficient exceeds upper by 1.
+        plate = np.array(
+            [
+                [1.0, 0.0, 1.0, 0.01],
+                [0.0, 0.0, 1.0, 0.01],
+                [0.0, 0.0, 0.0, 0.01],
+                [1.0, 0.0, 0.0, 0.01],
+            ]
+        )
+        self.assertAlmostEqual(loads(plate, 0)["CL"], 1.0)
+        self.assertAlmostEqual(loads(plate, 0)["CD"], 0.02)
+        self.assertAlmostEqual(loads(plate, 90)["CD"], 1.0)

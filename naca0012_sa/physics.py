@@ -1,108 +1,65 @@
-"""Steady, compressible RANS and standard SA in freestream/chord units."""
-
-import math
+"""Cao et al. (2025), Eqs. 1–4, 8–12. State order is (p,u,v,nu_hat)."""
 
 import torch
 
-M, RE, GAMMA = 0.15, 6_000_000.0, 1.4
-PR, PRT = 0.72, 0.9
-ALPHA = math.radians(10.0)
-U, V = math.cos(ALPHA), math.sin(ALPHA)
-P = 1 / (GAMMA * M * M)
-CP = 1 / ((GAMMA - 1) * M * M)
-CB1, CB2, KAPPA, SIGMA = 0.1355, 0.622, 0.41, 2 / 3
-CW1 = CB1 / KAPPA**2 + (1 + CB2) / SIGMA
+K2, CB1, CB2, SIGMA = 0.41**2, 0.1355, 0.622, 2 / 3
+CW1 = CB1 / K2 + (1 + CB2) / SIGMA
+WT = 0.1
 
 
-def viscosity(T):
-    """mu / mu_inf (temperatures scaled by 540 degrees Rankine)."""
-    return T**1.5 * (540.0 + 198.6) / (540.0 * T + 198.6)
+def gradient(z, m, dm):
+    # m[a,i] = d computational coordinate a / d physical coordinate i.
+    # Reinstate derivatives of the FD metrics for a second AD pass (Eq. 12).
+    metric = m + torch.einsum("naik,nk->nai", dm, z[:, :2] - z[:, :2].detach())
+
+    def grad(q):
+        g = torch.autograd.grad(q, z, torch.ones_like(q), create_graph=True)[0][:, :2]
+        return torch.einsum("na,nai->ni", g, metric).unbind(1)
+
+    return grad
 
 
-def closure(rho, T, a):
-    # a = nu_tilde / nu_inf. Both dynamic viscosities are in mu_inf units.
-    mu = viscosity(T)
-    chi = rho * a / mu
-    fv1 = chi**3 / (chi**3 + 7.1**3)
-    return mu, rho * a * fv1, chi, fv1
+def closure_terms(n, uy, vx, scale):
+    # nu_hat is in molecular viscosity units, so chi=nu_hat.
+    fv1 = n**3 / (n**3 + 7.1**3)
+    nt = n * fv1
+    s_hat = torch.sqrt((uy - vx) ** 2 + 1e-8) + (1 - n / (1 + nt)) * n / scale
+    return nt, s_hat
 
 
-def sources(a, chi, fv1, omega, d):
-    """Production minus destruction for fluid points only, d>0, a>0."""
-    fv2 = 1 - chi / (1 + chi * fv1)
-    ft2 = 1.2 * torch.exp(-0.5 * chi**2)
-    scale = RE * (KAPPA * d) ** 2
-    s = omega + a * fv2 / scale
-    # TMR note 1(a) for r. Below the cap threshold, including S<=0,
-    # use r=10 directly. Never evaluate the singular quotient there.
-    capped = 10 * s * scale <= a
-    r = torch.where(capped, 10.0, a / torch.where(capped, 1.0, s * scale))
-    g = r + 0.3 * (r**6 - r)
-    fw = g * (65 / (g**6 + 64)) ** (1 / 6)
-    return CB1 * (1 - ft2) * s * a - (CW1 * fw - CB1 * ft2 / KAPPA**2) * (a / d) ** 2 / RE
+def frozen_fw(q, D, d, re):
+    _, u, v, n = q.unbind(1)
+    uy, vx = D(u)[1], D(v)[0]
+    with torch.no_grad():
+        scale = K2 * re * d.square()
+        _, s = closure_terms(n, uy, vx, scale)
+        # Eq. 4 has only an upper bound on r. Avoid a 0/0 at s=0.
+        r = torch.where(s == 0, 10.0, n / (s * scale)).clamp_max(10.0)
+        # For |r| > 1e4, fw equals the positive asymptote at double precision.
+        r = r.clamp_min(-1e4)
+        g = r + 0.3 * (r**6 - r)
+        return g * (65 / (g**6 + 64)) ** (1 / 6)
 
 
-def vortex(xy, cl):
-    """Thomas–Salas compressible far state, positive lift clockwise."""
-    x, y = xy.unbind(-1)
-    x = x - 0.25
-    f = cl * math.sqrt(1 - M * M) / (4 * math.pi * (x * x + y * y - M * M * (y * U - x * V) ** 2))
-    u, v = U + f * y, V - f * x
-    T = 1 + (1 - u * u - v * v) / (2 * CP)
-    rho = T ** (1 / (GAMMA - 1))
-    return torch.stack((rho, u, v, T, torch.full_like(T, 3.0)), -1)
+def rhs(q, D, d, re, fw, sa_form):
+    """Unweighted steady RHS. Only fw is held at the previous pseudo time."""
+    p, u, v, n = q.unbind(1)
+    ux, uy = D(u)
+    vx, vy = D(v)
+    nx, ny = D(n)
+    nt, s = closure_terms(n, uy, vx, re * K2 * d.square())
 
+    def div(a, b):
+        return D(a)[0] + D(b)[1]
 
-def riemann(interior, exterior, normal):
-    """Outward normal. R+ from inside and R- from outside (subsonic)."""
-
-    def acoustic(q):
-        return (q[:, 1:3] * normal).sum(-1), torch.sqrt(q[:, 3]) / M
-
-    ui, ci = acoustic(interior)
-    ue, ce = acoustic(exterior)
-    plus = ui + 2 * ci / (GAMMA - 1)
-    minus = ue - 2 * ce / (GAMMA - 1)
-    un = 0.5 * (plus + minus)
-    c = 0.25 * (GAMMA - 1) * (plus - minus)
-    pick = torch.where((un < 0)[:, None], exterior, interior)
-    up, _ = acoustic(pick)
-    uv = pick[:, 1:3] + (un - up)[:, None] * normal
-    T = (M * c) ** 2
-    rho = pick[:, 0] * (T / pick[:, 3]) ** (1 / (GAMMA - 1))
-    if not torch.all(un.abs() < c):
-        raise ValueError("Invalid subsonic characteristic state")
-    return torch.stack((rho, *uv.unbind(-1), T, pick[:, 4]), -1)
-
-
-def stresses(mu, ux, uy, vx, vy):
-    div3 = (ux + vy) / 3
-    return 2 * mu * (ux - div3), mu * (uy + vx), 2 * mu * (vy - div3)
-
-
-def residuals(mesh, q):
-    rho, u, v, T, a = q.unbind(-1)
-    p = P * rho * T
-    H = CP * T + 0.5 * (u * u + v * v)
-    mu, mut, chi, fv1 = closure(rho, T, a)
-    ux, uy = mesh.grad(u)
-    vx, vy = mesh.grad(v)
-    Tx, Ty = mesh.grad(T)
-    ax, ay = mesh.grad(a)
-    xx, xy, yy = stresses((mu + mut) / RE, ux, uy, vx, vy)
-    k = CP / RE * (mu / PR + mut / PRT)
-    ru, rv = rho * u, rho * v
-    div = mesh.div
-    mass = div(ru, rv)
-    mx = div(ru * u + p - xx, rv * u - xy)
-    my = div(ru * v - xy, rv * v + p - yy)
-    energy = div(ru * H - u * xx - v * xy - k * Tx, rv * H - u * xy - v * yy - k * Ty)
-    diffusivity = (mu / rho + a) / (RE * SIGMA)
-    fluid = mesh.fluid
-    src = sources(fluid(a), fluid(chi), fluid(fv1), fluid((vx - uy).abs()), mesh.d)
-    sa = (
-        fluid(u * ax + v * ay - CB2 / (RE * SIGMA) * (ax * ax + ay * ay))
-        - div(diffusivity * ax, diffusivity * ay)
-        - src
-    )
-    return torch.stack((mass, mx, my, energy, sa), -1)
+    ft2 = 1.2 * torch.exp(-0.5 * n**2)
+    production = CB1 * (1 - ft2) * s * n
+    destruction = (CW1 * fw - CB1 * ft2 / K2) * (n / d) ** 2
+    diffusion = (div((1 + n) * nx, (1 + n) * ny) + CB2 * (nx**2 + ny**2)) / SIGMA
+    # Printed Eq. (3) places both terms inside the negative braces.
+    sign = {"printed": -1, "standard": 1}[sa_form]
+    sa = production - u * nx - v * ny + (sign * diffusion - destruction) / re
+    shear = nt * (uy + vx)
+    mx = div((1 + 2 * nt) * ux / re - u * u - p, (uy + shear) / re - u * v)
+    my = div((vx + shear) / re - u * v, (1 + 2 * nt) * vy / re - v * v - p)
+    return torch.stack((-(ux + vy), mx, my, sa), 1)

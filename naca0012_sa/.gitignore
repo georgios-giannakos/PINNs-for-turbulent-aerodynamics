@@ -1,6 +1,3 @@
-__pycache__/
-*.zip
-*.part
-*.p2dfmt.gz
 runs/
-.ruff_cache/
+__pycache__/
+*.pt
