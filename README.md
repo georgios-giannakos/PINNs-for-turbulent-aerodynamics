@@ -9,6 +9,7 @@ Thesis research code for steady, two-dimensional incompressible external aerodyn
 | NS no-slip | Steady NS, no turbulence closure | `N-S_noslip_corrected/airfoil.py` | [README](N-S_noslip_corrected/README.md) |
 | k–ε no-slip | Standard high-Re RANS with physical no-slip and k=0 | `k_e_noslip/airfoil_ke_corrected.py` | [README](k_e_noslip/README.md) |
 | k–ε WF | Same RANS equations with offset equilibrium wall treatment | `k_e_wf/airfoil_ke_wf.py` | [README](k_e_wf/README.md) |
+| k–ε no-slip 20c + RAD-HT | Standard high-Re RANS, 20c far field, unit pointwise λ and optional residual-adaptive sampling | `k_e_noslip_20c/airfoil_ke_corrected.py` | [README](k_e_noslip_20c/README.md) |
 
 The embedded `k_e_noslip/airfoil_ns.py` remains a matched NS comparator. All three variants are configured for 1,000,000 steps. Runtime preflight and smoke tests are required before production; no trained or validated results are claimed here.
 
@@ -232,3 +233,24 @@ For WF, use its modeled signed traction and physical mapped wall coordinates ins
 8. [OpenFOAM epsilonWallFunction](https://doc.openfoam.com/2312/tools/processing/boundary-conditions/rtm/derived/wall/epsilonWallFunction/).
 
 Applicable NVIDIA Apache-2.0 notices are retained; new modules use Apache-2.0 SPDX identifiers. The complete pre-reorganization documentation is preserved in [this commit](https://github.com/georgios-giannakos/PINNs-for-turbulent-aerodynamics/tree/a492c1b262e33eb67db8172c48cabb5640b78506).
+
+
+## Experimental 20c no-slip variant
+
+The new [k_e_noslip_20c](k_e_noslip_20c/README.md) package preserves the supplied graded geometry and introduces constant pointwise lambda weights (λ=1), optional fixed-budget RAD-HT with Horvitz–Thompson area correction, CPU sampling previews and checkpoint exports. The candidate pool is 229,000 by default, with 1,000-step refresh recommended and 30,000-step RAD warm-up for k–ε. These are experimental settings, not validated optima. Existing model directories are unchanged. The matching user-supplied 20c YAML files are now included under `conf/`, with explicit RAD settings and separate checkpoint paths. Local regression results are documented in the new folder; full PhysicsNeMo/Warp GPU integration and convergence validation remain pending.
+
+## Experimental 20c v2 scaling control
+
+[k_e_noslip_20c_v2](k_e_noslip_20c_v2/README.md) is a separate successor to the 20c RAD-HT experiment. It retains standard high-Re RANS, the 20c geometry, unit pointwise lambda and physical quadrature, adds shifted-softplus turbulence output scaling, dimensionless turbulence boundary residuals, independent diagnostics and a side-effect-free writer. RAD is off by default; compare the graded control first, then enable RAD with the same initialization seed and a new checkpoint directory. No low-Re closure or GPU validation is claimed.
+
+## Experimental 20c v3 normalization and gradient diagnostics
+
+[k_e_noslip_20c_v3](k_e_noslip_20c_v3/README.md) retains the v2 high-Re model and geometry while normalizing near/far interior losses by exact region area, scaling turbulence PDE residuals with freestream reference values, and recording per-equation parameter-gradient norms on fixed independent points. RAD remains disabled by default. Previous model directories and the shared archive launcher remain unchanged. The new objective and framework integration require server validation.
+
+## Experimental v3 Voronoi-weighted variant
+
+[ke_20c_v3_vw](ke_20c_v3_vw/README.md) replaces the four interior Jacobian quadrature arrays with clipped Euclidean Voronoi areas computed from actual active collocation coordinates at each geometric cache refresh. Region means, unit pointwise lambda, PDE scaling, training settings, and independent diagnostic quadrature are retained. RAD-HT is not combined with active-set Voronoi weights; use the Jacobian mode for the parent RAD algorithm. No previous model or shared tool is modified.
+
+## Experimental VW + learning-rate annealing
+
+[ke_20c_v3_vw_la](ke_20c_v3_vw_la/README.md) retains the parent Voronoi-weighted model and adds bounded, mean-gradient loss annealing with `ref_key: null`, preserving the initialization schedule and pointwise unit lambda. It records adaptive weights and the resolved reference, with a matched no-LA control available. Previous models and shared tools are unchanged.

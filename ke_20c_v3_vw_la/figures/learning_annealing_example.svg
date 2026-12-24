@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="625" viewBox="0 0 760 625" role="img" aria-labelledby="title desc">
+<title id="title">Illustrative learning-rate annealing gradient balancing</title>
+<desc id="desc">Six hypothetical loss terms. Original mean absolute gradients range from 0.05 to 5; reference gradient is 1. Target weights range from 0.2 to 20, yielding approximately equal weighted gradient magnitudes of 1 after full target application. EMA approaches the target gradually.</desc>
+<rect x="1" y="1" width="758" height="623" rx="14" fill="#ffffff" stroke="#d1d5db"/>
+<g font-family="Arial, Helvetica, sans-serif" fill="#172b2a">
+<text x="26" y="32" font-size="21" font-weight="bold">Illustrative gradient balancing</text>
+<text x="26" y="54" font-size="13" fill="#475569">Hypothetical gradients — not training results</text>
+<text x="26" y="88" font-size="16" font-weight="bold">Reference</text>
+<text x="734" y="88" text-anchor="end" font-size="14" fill="#475569">Target weight: 1×</text>
+<text x="26" y="110" font-size="13" fill="#475569">Gradient</text>
+<rect x="128" y="98" width="534" height="14" rx="4" fill="#e5e7eb"/>
+<rect x="128" y="98" width="106.8" height="14" rx="2" fill="#94a3b8"/>
+<text x="734" y="110" text-anchor="end" font-size="14">1</text>
+<text x="26" y="132" font-size="13" fill="#475569">Weighted target</text>
+<rect x="128" y="120" width="534" height="14" rx="4" fill="#e5e7eb"/>
+<rect x="128" y="120" width="106.8" height="14" rx="3" fill="#0d9488"/>
+<text x="734" y="132" text-anchor="end" font-size="14">1.0</text>
+<line x1="26" x2="734" y1="145" y2="145" stroke="#e5e7eb"/>
+<text x="26" y="166" font-size="16" font-weight="bold">Continuity</text>
+<text x="734" y="166" text-anchor="end" font-size="14" fill="#475569">Target weight: 2.5×</text>
+<text x="26" y="188" font-size="13" fill="#475569">Gradient</text>
+<rect x="128" y="176" width="534" height="14" rx="4" fill="#e5e7eb"/>
+<rect x="128" y="176" width="42.720000000000006" height="14" rx="2" fill="#94a3b8"/>
+<text x="734" y="188" text-anchor="end" font-size="14">0.4</text>
+<text x="26" y="210" font-size="13" fill="#475569">Weighted target</text>
+<rect x="128" y="198" width="534" height="14" rx="4" fill="#e5e7eb"/>
+<rect x="128" y="198" width="106.8" height="14" rx="3" fill="#0d9488"/>
+<text x="734" y="210" text-anchor="end" font-size="14">1.0</text>
+<line x1="26" x2="734" y1="223" y2="223" stroke="#e5e7eb"/>
+<text x="26" y="244" font-size="16" font-weight="bold">Momentum x</text>
+<text x="734" y="244" text-anchor="end" font-size="14" fill="#475569">Target weight: 5×</text>
+<text x="26" y="266" font-size="13" fill="#475569">Gradient</text>
+<rect x="128" y="254" width="534" height="14" rx="4" fill="#e5e7eb"/>
+<rect x="128" y="254" width="21.360000000000003" height="14" rx="2" fill="#94a3b8"/>
+<text x="734" y="266" text-anchor="end" font-size="14">0.2</text>
+<text x="26" y="288" font-size="13" fill="#475569">Weighted target</text>
+<rect x="128" y="276" width="534" height="14" rx="4" fill="#e5e7eb"/>
+<rect x="128" y="276" width="106.8" height="14" rx="3" fill="#0d9488"/>
+<text x="734" y="288" text-anchor="end" font-size="14">1.0</text>
+<line x1="26" x2="734" y1="301" y2="301" stroke="#e5e7eb"/>
+<text x="26" y="322" font-size="16" font-weight="bold">Momentum y</text>
+<text x="734" y="322" text-anchor="end" font-size="14" fill="#475569">Target weight: 10×</text>
+<text x="26" y="344" font-size="13" fill="#475569">Gradient</text>
+<rect x="128" y="332" width="534" height="14" rx="4" fill="#e5e7eb"/>
+<rect x="128" y="332" width="10.680000000000001" height="14" rx="2" fill="#94a3b8"/>
+<text x="734" y="344" text-anchor="end" font-size="14">0.1</text>
+<text x="26" y="366" font-size="13" fill="#475569">Weighted target</text>
+<rect x="128" y="354" width="534" height="14" rx="4" fill="#e5e7eb"/>
+<rect x="128" y="354" width="106.8" height="14" rx="3" fill="#0d9488"/>
+<text x="734" y="366" text-anchor="end" font-size="14">1.0</text>
+<line x1="26" x2="734" y1="379" y2="379" stroke="#e5e7eb"/>
+<text x="26" y="400" font-size="16" font-weight="bold">k equation</text>
+<text x="734" y="400" text-anchor="end" font-size="14" fill="#475569">Target weight: 20×</text>
+<text x="26" y="422" font-size="13" fill="#475569">Gradient</text>
+<rect x="128" y="410" width="534" height="14" rx="4" fill="#e5e7eb"/>
+<rect x="128" y="410" width="5.340000000000001" height="14" rx="2" fill="#94a3b8"/>
+<text x="734" y="422" text-anchor="end" font-size="14">0.05</text>
+<text x="26" y="444" font-size="13" fill="#475569">Weighted target</text>
+<rect x="128" y="432" width="534" height="14" rx="4" fill="#e5e7eb"/>
+<rect x="128" y="432" width="106.8" height="14" rx="3" fill="#0d9488"/>
+<text x="734" y="444" text-anchor="end" font-size="14">1.0</text>
+<line x1="26" x2="734" y1="457" y2="457" stroke="#e5e7eb"/>
+<text x="26" y="478" font-size="16" font-weight="bold">ε equation</text>
+<text x="734" y="478" text-anchor="end" font-size="14" fill="#475569">Target weight: 0.2×</text>
+<text x="26" y="500" font-size="13" fill="#475569">Gradient</text>
+<rect x="128" y="488" width="534" height="14" rx="4" fill="#e5e7eb"/>
+<rect x="128" y="488" width="534" height="14" rx="2" fill="#94a3b8"/>
+<text x="734" y="500" text-anchor="end" font-size="14">5</text>
+<text x="26" y="522" font-size="13" fill="#475569">Weighted target</text>
+<rect x="128" y="510" width="534" height="14" rx="4" fill="#e5e7eb"/>
+<rect x="128" y="510" width="106.8" height="14" rx="3" fill="#0d9488"/>
+<text x="734" y="522" text-anchor="end" font-size="14">1.0</text>
+
+<rect x="26" y="556" width="12" height="12" rx="2" fill="#94a3b8"/><text x="45" y="567" font-size="12">Original gradient</text>
+<rect x="207" y="556" width="12" height="12" rx="2" fill="#0d9488"/><text x="226" y="567" font-size="12">Gradient at full target weight</text>
+<text x="26" y="592" font-size="12" fill="#475569">Common linear scale: 0–5. EMA approaches the target gradually.</text>
+<text x="26" y="610" font-size="12" fill="#475569">Rounded values; epsilon, clipping and training dynamics may prevent exact equality.</text>
+</g></svg>
