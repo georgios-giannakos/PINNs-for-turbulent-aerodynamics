@@ -141,6 +141,16 @@ For a matched Jacobian control using this exact code, add custom.interior_quadra
 
 Five new CPU unit tests passed using SciPy 1.17.0, Shapely 2.1.2 and NumPy 2.3.5. Twenty additional local full-size geometry/quadrature cases passed using the NumPy preview geometry and the original graded sampler: four interior sets at epochs 0,1,16,50,80, 7000/6000 rows. All weights were positive and finite; sums agreed with the respective region area within float32 rounding. Per-set Voronoi CPU calculation took approximately 0.27–1.01 seconds in this test environment, not a server benchmark. This does not constitute a PhysicsNeMo/Warp/CUDA training or convergence test; the training diagnostics above are separate evidence from the server run. No full v3/vw project test suite was run in this local check.
 
+## Flow fields at 200,000 steps
+
+![M18 speed, pressure, turbulent kinetic energy and dissipation at step 200000](fields_200000.png)
+
+**Failure analysis.** The median speed in the off-wall sample reached only 12.0% of the freestream speed. Surface pressure varied by just 3.00e-5 in model units. The extensive low-ε regions above and below the airfoil coincide with a broader failure to recover the outer flow.
+
+The median uses 535 raw near-field points with 0.1 < x/c < 0.9 and 0.10 < |y/c| < 0.25. The maps linearly interpolate near, far and wall samples from the VTP export. Pressure uses a separate scale for each model. The turbulence panels show base-10 logarithms. Outer-edge shapes are sensitive to sparse sampling.
+
+The optimizer step and the near, far and wall diagnostic extrema agree with this export. The 100,000-step comparison below uses the independent history records.
+
 ## Training results at 100,000 steps
 
 **The near-field residuals decreased while the far-field viscosity ratio became extreme.** From step 50,000 to 100,000 the near-field continuity RMS fell from 0.002076 to 0.0004918. Over the same interval the largest sampled far-field νₜ/ν rose from 236.5 to 981,492.

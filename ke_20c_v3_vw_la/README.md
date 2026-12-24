@@ -175,6 +175,16 @@ To run an exact no-LA control with this code, replace +loss.annealing_enabled=tr
 
 The actual active point set determines the clipped cell area, not the distance to the wall. The parent VW methodology, quadrature and tests are described in [its README](../ke_20c_v3_vw/README.md#1-how-it-works). The figure is illustrative, not a computed tessellation.
 
+## Flow fields at 128,000 steps
+
+![M19 speed, pressure, turbulent kinetic energy and dissipation at step 128000](fields_128000.png)
+
+**Failure analysis.** The median speed in the off-wall sample was only 0.419% of the freestream speed. Both k and ε approach their floor in a long downstream band. The more moderate viscosity ratios reported at 100,000 steps did not translate into a credible flow around the airfoil at this later export.
+
+The median uses 535 raw near-field points with 0.1 < x/c < 0.9 and 0.10 < |y/c| < 0.25. The maps linearly interpolate near, far and wall samples from the VTP export. Pressure uses a separate scale for each model. The turbulence panels show base-10 logarithms. Outer-edge shapes are sensitive to sparse sampling.
+
+The optimizer step and the near, far and wall diagnostic extrema agree with this export. The 100,000-step comparison below uses the independent history records.
+
 ## Training results at 100,000 steps
 
 **Annealing reduced the extreme viscosity ratios seen in [VW](../ke_20c_v3_vw/README.md#training-results-at-100000-steps), but near-field turbulence remained close to the numerical floor.** The maximum sampled νₜ/ν in the far field was 18.30, compared with 981,492 for VW. At the airfoil the streamwise no-slip error increased by a factor of 8.6.

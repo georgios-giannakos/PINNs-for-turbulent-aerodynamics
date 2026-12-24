@@ -161,6 +161,16 @@ python -u ../tools/archive_training.py --interval 50000 -- airfoil_ke_corrected.
 
 Do not infer a fully reproducible restart from the archive tool; it stores constraints/inferencers, not complete optimizer/adaptive cache state. Initialization graphs still execute with a near-zero aggregator coefficient. No changes were made to the framework's training loop.
 
+## Flow fields at 142,000 steps
+
+![M17 speed, pressure, turbulent kinetic energy and dissipation at step 142000](fields_142000.png)
+
+**Failure analysis.** The low-speed band extends upstream of the leading edge and well beyond the wall. The median speed in the off-wall sample was only 6.55% of the freestream speed. Surface pressure varied by just 1.08e-4 in model units, leaving little evidence of a leading-edge pressure rise.
+
+The median uses 535 raw near-field points with 0.1 < x/c < 0.9 and 0.10 < |y/c| < 0.25. The maps linearly interpolate near, far and wall samples from the VTP export. Pressure uses a separate scale for each model. The turbulence panels show base-10 logarithms. Outer-edge shapes are sensitive to sparse sampling.
+
+The optimizer step and the near, far and wall diagnostic extrema agree with this export. The 100,000-step comparison below uses the independent history records.
+
 ## Training results at 100,000 steps
 
 **The near-field continuity error decreased, but turbulent transport remained weak near the airfoil.** At 100,000 steps the mean near-field k was 6.459e-12, about 4.3 millionths of its inlet mean. The largest sampled near-field νₜ/ν was only 0.003082. In the far field the same ratio reached 823,780.
