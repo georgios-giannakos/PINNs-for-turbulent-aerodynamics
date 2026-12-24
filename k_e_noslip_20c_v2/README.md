@@ -2,6 +2,49 @@
 
 Experimental successor to [k_e_noslip_20c](../k_e_noslip_20c/README.md), based on commit `de34b61d14652cea97fb23fb95986528a642d3e9`. The previous directory is intentionally untouched. This is still standard high-Re k–epsilon with physical no-slip and approximately zero k; **not a validated low-Re wall closure**. The first run is graded-only; the second can enable RAD-HT without changing the model or initialization seed.
 
+## M16 results at 50,000 steps
+
+**The integrated mass balance looks good, but the model barely predicts any skin friction.** At Re = 6 × 10⁶ and 0° incidence, the net flux magnitude is 0.1208% of the inlet flux. The median skin-friction ratio to CFL3D–SA is only 7.98e-5. A small global imbalance alone would miss this failure.
+
+### Near and far fields
+
+![M16 near and far fields at 50,000 steps](m16_fields_50000.png)
+
+Each panel uses its own 1st and 99th percentiles. The means below use 20,000 exported points per region. These are point averages, sensitive to sampling density. The separate diagnostic sample in the [M16 overview](https://github.com/georgios-giannakos/Thesis_PINNs/blob/0b730ae229ea0c532ad66e696c3e19dda86b2bb1/models/TMR/M16/README.md) gives a different near-field mean u/U∞ (0.80803). The two sampling sets should be kept separate.
+
+| Model variable | Near mean | Near RMS | Far mean | Far RMS |
+|---|---:|---:|---:|---:|
+| u | 0.0664827 | 0.206761 | 0.801703 | 0.878343 |
+| v | 0.00104951 | 0.00319948 | −0.00151727 | 0.00744452 |
+| p | −0.0184055 | 0.0185443 | 7.30079e-5 | 0.00693571 |
+| k | 1.11586e-10 | 5.88302e-10 | 5.22916e-7 | 8.06651e-7 |
+| ε | 1.33814e-9 | 3.22954e-9 | 2.97628e-8 | 5.45768e-8 |
+
+### Wall stress and forces
+
+![M16 surface diagnostics at 50,000 steps](m16_surface_50000.png)
+
+The pressure coefficient uses the archived upstream pressure datum. Skin friction uses the tangential projection of molecular stress estimated from automatic derivatives. Both cases use the same 50,000-step budget. The surface reference is CFL3D–SA at Re = 6 × 10⁶.
+
+| Diagnostic | M16 · v2 | [M17 · v3](../k_e_noslip_20c_v3/README.md) |
+|---|---:|---:|
+| Relative net flux magnitude | 0.1208% | 3.9544% |
+| Pressure drag coefficient | 5.93046e-4 | −4.03392e-5 |
+| Viscous drag coefficient | 1.06190e-6 | 6.37752e-8 |
+| Total drag coefficient | 5.94108e-4 | −4.02754e-5 |
+| Lift coefficient | −6.17760e-4 | 2.85747e-5 |
+| Cp RMSE | 0.216552 | 0.201991 |
+| Cf RMSE | 0.00361445 | 0.00361501 |
+| Median Cf ratio to reference | 7.97915e-5 | 9.06793e-6 |
+
+**Failure analysis.** Viscous stress accounts for only 0.179% of M16 drag. The total is about 7.25% of the reference value 0.00819. Changing to the native quadrature gives 0.000617261, still far below the reference. The weak near-field turbulence and severely underestimated wall stress persist despite the small net flux. M17 reduces the pressure error, yet the relative mass imbalance increases about 33-fold and drag becomes negative. The v3 objective changes both regional normalization and PDE scaling, so this comparison cannot isolate either change.
+
+### Evidence and reproducibility
+
+The graded control used `custom.rad_enabled=false`. The plotted data come from `training_history/step_0050000/inferencers/`. The training log reaches step 88,700. The later checkpoint at 88,000 does not supply the fields used here. Both figures are exact copies from the linked thesis revision.
+
+[Field statistics](https://github.com/georgios-giannakos/Thesis_PINNs/blob/0b730ae229ea0c532ad66e696c3e19dda86b2bb1/models/TMR/M16/field_statistics.csv) · [Surface samples](https://github.com/georgios-giannakos/Thesis_PINNs/blob/0b730ae229ea0c532ad66e696c3e19dda86b2bb1/models/TMR/M16/surface.csv) · [Export hashes](https://github.com/georgios-giannakos/Thesis_PINNs/blob/0b730ae229ea0c532ad66e696c3e19dda86b2bb1/models/TMR/M16/evidence.csv) · [Force calculations](https://github.com/georgios-giannakos/Thesis_PINNs/blob/0b730ae229ea0c532ad66e696c3e19dda86b2bb1/results/forces.csv) · [Mass balance](https://github.com/georgios-giannakos/Thesis_PINNs/blob/0b730ae229ea0c532ad66e696c3e19dda86b2bb1/results/mass_balance.csv) · [Training log](https://github.com/georgios-giannakos/Thesis_PINNs/blob/0b730ae229ea0c532ad66e696c3e19dda86b2bb1/models/TMR/M16/loss.csv)
+
 ## Methodology
 
 The parent code used q = floor + scale*softplus(z), with scale tied to the tiny freestream target. The new transformation for q in {k, epsilon} is
@@ -112,7 +155,7 @@ Check diagnostic outputs, archive steps and peak VRAM on the real server. The 14
 
 ## Validation and sources
 
-Compare the same corrected model with/without RAD, not against a different physics model as a clean sampling comparison. Inspect upstream k/ep and nu_t/nu, boundary errors, fixed-region residuals, Cp/Cf, pressure/friction drag, Cl, and wake. Nonfinite diagnostics or persistent collapse are reasons to stop and investigate. Homogeneous decay is not automatically numerical collapse. No new convergence or GPU results are claimed.
+Compare the same corrected model with/without RAD, not against a different physics model as a clean sampling comparison. Inspect upstream k/ep and nu_t/nu, boundary errors, fixed-region residuals, Cp/Cf, pressure/friction drag, Cl, and wake. Nonfinite diagnostics or persistent collapse are reasons to stop and investigate. Homogeneous decay is not automatically numerical collapse. The archived M16 run above documents a failed flow prediction.
 
 - Wang, Teng & Perdikaris, Understanding and mitigating gradient flow pathologies in physics-informed neural networks, [arXiv:2001.04536](https://arxiv.org/abs/2001.04536). Motivates checking numerical scaling and gradients, not a proof of these particular scales.
 - Wu et al. (2023), [CMAME 403, 115671](https://doi.org/10.1016/j.cma.2022.115671). RAD inspiration; parent uses HT correction.
