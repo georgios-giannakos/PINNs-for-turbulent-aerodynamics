@@ -1,5 +1,7 @@
 # ke_20c_v3_vw_la — Voronoi quadrature with learning-rate annealing
 
+[Training results at 100,000 steps](#training-results-at-100000-steps)
+
 Based on [ke_20c_v3_vw](../ke_20c_v3_vw/README.md), commit `3a26f7afa2954b6a98c346ce945c266707cba67b`. This is a separate, controlled loss-balancing experiment. The entire parent geometry, PDEs, freestream references, shifted-softplus output transformation, pointwise lambda=1, region normalization, Voronoi areas, network seed, architecture, Adam, exponential learning-rate scheduler, diagnostics and sampling settings are retained. The existing Voronoi figure is copied below. RAD remains disabled.
 
 ## 1. How learning annealing works
@@ -173,6 +175,82 @@ To run an exact no-LA control with this code, replace +loss.annealing_enabled=tr
 
 The actual active point set determines the clipped cell area, not the distance to the wall. The parent VW methodology, quadrature and tests are described in [its README](../ke_20c_v3_vw/README.md#1-how-it-works). The figure is illustrative, not a computed tessellation.
 
+## Training results at 100,000 steps
+
+**Annealing reduced the extreme viscosity ratios seen in [VW](../ke_20c_v3_vw/README.md#training-results-at-100000-steps), but near-field turbulence remained close to the numerical floor.** The maximum sampled νₜ/ν in the far field was 18.30, compared with 981,492 for VW. At the airfoil the streamwise no-slip error increased by a factor of 8.6.
+
+### Why this case was run
+
+Can adaptive loss weights improve the balance between the five PDEs and the boundary conditions when the spatial quadrature stays fixed? The comparison uses the same training step as VW, with annealing enabled and RAD disabled in the archived Hydra configuration.
+
+### What the archive shows
+
+The near and far samples each contain 2,048 fixed diagnostic points. Each other sample contains 512 points. Both runs record `graded-voronoi` at sampling epoch 100. RMS is the unweighted point statistic for the recorded residual. The gradient columns give the L2 norm of each equation's diagnostic loss gradient over network parameters.
+
+| Equation | Near RMS | Far RMS | Near gradient L2 | Far gradient L2 |
+| --- | --- | --- | --- | --- |
+| Continuity | 0.0001113 | 0.002629 | 0.0005662 | 0.00607 |
+| x-momentum | 0.0001545 | 0.009326 | 7.872e-05 | 0.01153 |
+| y-momentum | 5.14e-05 | 0.001297 | 8.948e-06 | 0.001812 |
+| k transport | 1.581e-06 | 0.006099 | 1.252e-07 | 0.03133 |
+| ε transport | 1.621e-05 | 0.005382 | 1.884e-06 | 0.07691 |
+
+### Near and far fields
+
+Arithmetic means over sampled points can be sensitive to extreme values. The last column reports the largest sampled viscosity ratio.
+
+| Sample | Mean k | Mean ε | Mean νₜ/ν | Max νₜ/ν |
+| --- | --- | --- | --- | --- |
+| inlet | 1.498e-06 | 1.219e-07 | 9.93 | 10.01 |
+| upstream | 5.591e-07 | 4.186e-08 | 4.119 | 9.92 |
+| near | 1.198e-12 | 1.112e-12 | 7.318e-07 | 0.0002077 |
+| far | 3.209e-07 | 1.669e-08 | 3.95 | 18.3 |
+| outlet | 4.775e-07 | 1.612e-08 | 9.872 | 22.49 |
+| top_bot | 1.5e-06 | 1.215e-07 | 10 | 10.04 |
+
+### Boundary residuals
+
+RMS values use the recorded boundary targets. The inlet and outer-edge turbulence errors are relative to the prescribed freestream values.
+
+| Sample | u | v | Relative k | Relative ε |
+| --- | --- | --- | --- | --- |
+| inlet | 0.002244 | 2.493e-05 | 0.001712 | 0.003827 |
+| top_bot | 0.005935 | 2.293e-05 | 0.0001743 | 0.0008503 |
+
+At the airfoil, the RMS no-slip residuals are 0.002225 for u and 9.574e-05 for v. The outlet pressure RMS is 2.963e-05.
+
+### Adaptive loss weights
+
+The update at step 100,000 used u as its reference. These multipliers apply to the loss terms. The diagnostic gradient norms above come from a separate evaluation.
+
+| Term | Multiplier |
+| --- | --- |
+| u | 1 |
+| v | 664.8 |
+| k_bc_rel | 124.8 |
+| ep_bc_rel | 12.78 |
+| p | 1000 |
+| k_wall_scaled | 1000 |
+| continuity | 859.9 |
+| momentum_x | 1000 |
+| momentum_y | 1000 |
+| k_equation | 884.8 |
+| ep_equation | 868.4 |
+
+### Interpretation
+
+Compared with VW, near-field continuity RMS fell by 77.4% and far-field ε transport RMS fell by 50.2%. Far-field continuity changed little (+0.75%). The streamwise velocity residual increased at the inlet, outer edges and airfoil. Several multipliers approached 1,000 while the reference u remained at 1. This is a trade-off between the measured errors, and a single pair of runs cannot establish its cause.
+
+The near-field mean k was less than one millionth of the inlet mean. Even the largest sampled near-field νₜ/ν was only 0.000208. The more moderate outlet ratios therefore do not demonstrate recovery of turbulent transport near the airfoil.
+
+### Surface and force comparisons
+
+The wall residuals measure the no-slip condition. Computing pressure and friction coefficients, integrated lift and drag, or net mass flux requires spatial data at the same step. The supplied archive has no field export tied to step 100,000. Later or unversioned fields are excluded from this comparison.
+
+### Source and reproducibility
+
+In `ke_20c_v3_vw_la.zip`, select exactly `step == 100000` from `diagnostics_history.jsonl`, `gradient_history.jsonl`, `annealing_history.jsonl` and `sampling_history.jsonl`. The diagnostic history extends to 128,000. Read `groups.*.residuals.*.rms`, `groups.*.fields.*.{mean,max}` and `regions.*.equations.*.l2`. Values are rounded after calculation.
+
 ## 7. Sources and limitations
 
 - [PhysicsNeMo Sym LRAnnealing source (25.08)](https://docs.nvidia.com/physicsnemo/25.08/_modules/physicsnemo/sym/loss/aggregator.html#LRAnnealing): first-key null semantics and mean gradient ratio.
@@ -180,7 +258,7 @@ The actual active point set determines the clipped cell area, not the distance t
 - [PhysicsNeMo Sym trainer (25.11)](https://docs.nvidia.com/physicsnemo/25.11/_modules/physicsnemo/sym/trainer.html): aggregator checkpoint state.
 - [Parent VW methodology and sources](../ke_20c_v3_vw/README.md).
 
-The new unit tests are supplied in test_learning_annealing.py. On 2026-12-09 the user confirmed the corrected Hydra launch works on their server. No independent server log inspection, completed 200k LA training, memory benchmark or convergence result is claimed. The high-Re no-slip physical limitation and initialization computational cost remain. LA is a new numerical experiment, not evidence that turbulence collapse is solved.
+The new unit tests are supplied in test_learning_annealing.py. On 2026-12-09 the user confirmed the corrected Hydra launch works on their server. The analysis above uses the supplied training logs through the selected step. Completion of 200k LA training and physical convergence remain unverified. The high-Re no-slip physical limitation and initialization computational cost remain. LA is a new numerical experiment, not evidence that turbulence collapse is solved.
 
 ### Isolated CPU verification
 
