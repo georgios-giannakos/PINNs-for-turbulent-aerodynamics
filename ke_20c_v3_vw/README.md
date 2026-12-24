@@ -1,5 +1,7 @@
 # ke_20c_v3_vw — active-point Voronoi volumetric weighting
 
+[Training results at 100,000 steps](#training-results-at-100000-steps)
+
 Separate experimental variant of [k_e_noslip_20c_v3](../k_e_noslip_20c_v3/README.md), pinned parent commit `c3936f508809058b55206780eba772b6dcd5f531`. This version changes only the interior spatial quadrature scheme, not the physical PDE, the residual reference scales, the network, region normalization or the pointwise lambda. The parent v3 already has individual Jacobian weights; VW replaces those weights with a local, distance-based estimate for the actual active collocation sites. In this 2-D model, volume means area per unit span.
 
 ## 1. How it works
@@ -137,7 +139,65 @@ For a matched Jacobian control using this exact code, add custom.interior_quadra
 
 ## 5. Verification
 
-Five new CPU unit tests passed using SciPy 1.17.0, Shapely 2.1.2 and NumPy 2.3.5. Twenty additional local full-size geometry/quadrature cases passed using the NumPy preview geometry and the original graded sampler: four interior sets at epochs 0,1,16,50,80, 7000/6000 rows. All weights were positive and finite; sums agreed with the respective region area within float32 rounding. Per-set Voronoi CPU calculation took approximately 0.27–1.01 seconds in this test environment, not a server benchmark. This does not constitute a PhysicsNeMo/Warp/CUDA training or convergence test; the installed framework integration, native geometry and archive smoke test still need to be executed on the server. No full v3/vw project test suite was run in this local check.
+Five new CPU unit tests passed using SciPy 1.17.0, Shapely 2.1.2 and NumPy 2.3.5. Twenty additional local full-size geometry/quadrature cases passed using the NumPy preview geometry and the original graded sampler: four interior sets at epochs 0,1,16,50,80, 7000/6000 rows. All weights were positive and finite; sums agreed with the respective region area within float32 rounding. Per-set Voronoi CPU calculation took approximately 0.27–1.01 seconds in this test environment, not a server benchmark. This does not constitute a PhysicsNeMo/Warp/CUDA training or convergence test; the training diagnostics above are separate evidence from the server run. No full v3/vw project test suite was run in this local check.
+
+## Training results at 100,000 steps
+
+**The near-field residuals decreased while the far-field viscosity ratio became extreme.** From step 50,000 to 100,000 the near-field continuity RMS fell from 0.002076 to 0.0004918. Over the same interval the largest sampled far-field νₜ/ν rose from 236.5 to 981,492.
+
+### Why this case was run
+
+Does weighting each interior point by its Voronoi cell area preserve turbulence through the transition from the far field to the airfoil? The diagnostic samples probe that transition independently of the training batches. The [annealing variant](../ke_20c_v3_vw_la/README.md#training-results-at-100000-steps) tests a further change to the loss weights.
+
+### What the archive shows
+
+The near and far samples each contain 2,048 fixed diagnostic points. Each other sample contains 512 points. Both runs record `graded-voronoi` at sampling epoch 100. RMS is the unweighted point statistic for the recorded residual. The gradient columns give the L2 norm of each equation's diagnostic loss gradient over network parameters.
+
+| Equation | Near RMS | Far RMS | Near gradient L2 | Far gradient L2 |
+| --- | --- | --- | --- | --- |
+| Continuity | 0.0004918 | 0.00261 | 0.0001714 | 0.0001023 |
+| x-momentum | 0.0003202 | 0.01057 | 0.0001356 | 0.0001629 |
+| y-momentum | 6.512e-05 | 0.001452 | 1.263e-05 | 0.0002081 |
+| k transport | 6.708e-06 | 0.008701 | 1.479e-06 | 0.009509 |
+| ε transport | 1.637e-05 | 0.01081 | 1.203e-06 | 0.2978 |
+
+### Near and far fields
+
+Arithmetic means over sampled points can be sensitive to extreme values. The last column reports the largest sampled viscosity ratio.
+
+| Sample | Mean k | Mean ε | Mean νₜ/ν | Max νₜ/ν |
+| --- | --- | --- | --- | --- |
+| inlet | 1.5e-06 | 1.216e-07 | 9.995 | 10.04 |
+| upstream | 6.383e-07 | 4.568e-08 | 5.012 | 10.21 |
+| near | 1.24e-12 | 1.016e-12 | 1.965e-06 | 0.002379 |
+| far | 3.358e-07 | 1.649e-08 | 7562 | 9.815e+05 |
+| outlet | 7.531e-07 | 7.752e-09 | 9.263e+04 | 9.171e+05 |
+| top_bot | 1.5e-06 | 1.215e-07 | 9.999 | 10.03 |
+
+### Boundary residuals
+
+RMS values use the recorded boundary targets. The inlet and outer-edge turbulence errors are relative to the prescribed freestream values.
+
+| Sample | u | v | Relative k | Relative ε |
+| --- | --- | --- | --- | --- |
+| inlet | 1.236e-05 | 1.575e-05 | 0.000128 | 0.0006766 |
+| top_bot | 1.221e-05 | 2.893e-05 | 0.0001139 | 0.0003921 |
+
+At the airfoil, the RMS no-slip residuals are 0.000258 for u and 9.213e-05 for v. The outlet pressure RMS is 1.878e-06.
+
+### Interpretation
+
+The inlet and outer edges reproduce a mean νₜ/ν close to 10. Near the airfoil, mean k and ε both approach the 1e-12 floor. Even the largest sampled near-field νₜ/ν stays below 0.0024. The small transport residuals are compatible with a nearly inactive turbulence closure there.
+
+In the far field the ε loss gradient norm is about 31 times that of k and over 1,400 times the largest momentum gradient norm. The far-field viscosity peak was already 868,545 at step 90,000. The large value at 100,000 is therefore part of a pattern spanning at least two observations. These measurements alone cannot isolate the effect of Voronoi weighting.
+
+### Surface and force comparisons
+
+The wall residuals measure the no-slip condition. Computing pressure and friction coefficients, integrated lift and drag, or net mass flux requires spatial data at the same step. The supplied archive has no field export tied to step 100,000. Later or unversioned fields are excluded from this comparison.
+
+### Source and reproducibility
+
+In `network_checkpoint_ke_20c_v3_vw.zip`, select exactly `step == 100000` from `diagnostics_history.jsonl`, `gradient_history.jsonl` and `sampling_history.jsonl`. The diagnostic history extends to 200,000. Read `groups.*.residuals.*.rms`, `groups.*.fields.*.{mean,max}` and `regions.*.equations.*.l2`. Values are rounded after calculation.
 
 ## 6. Sources
 
